@@ -1,0 +1,14 @@
+# build output
+build/
+__pycache__/
+
+# downloaded packs and audio the build does not use
+*.zip
+*.wav
+*.mp3
+*.crdownload
+art/music/HAP_8BIT_SFX_MUSIC_PACK_V2/
+
+# not ours to publish: kept on this machine only
+art/private/
+art/music/milonga-para-as-missoes.mid

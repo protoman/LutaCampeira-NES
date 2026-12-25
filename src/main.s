@@ -1,0 +1,2600 @@
+; 1-on-1 fighting engine, milestone 1. MMC5, NTSC.
+OAM   = $0200
+FLOOR = 208          ; screen y of the fighters' feet
+XMIN  = 24
+XMAX  = 231
+BODY  = 20           ; minimum distance between fighters on the ground
+STUN  = 16
+WINS_NEEDED = 2
+BANK_PLAY = $80      ; $5115: 16 KB of PRG ROM at $8000
+BANK_LOAD = $82
+
+BTN_A = $80
+BTN_START = $10
+BTN_LEFT = $02
+BTN_RIGHT = $01
+BTN_UP = $08
+BTN_DOWN = $04
+BTN_B = $40
+
+.segment "HEADER"
+  .byte "NES", $1A, 4, 16, $50, $08, 0, 0, 0, 0, 0, 0, 0, 0
+.segment "CHR"
+  .incbin "build/stage_chr.bin", 0, $6000
+  .incbin "build/post_chr.bin"
+  .incbin "build/select_chr.bin"
+  .incbin "build/sprites.bin"
+
+.zeropage
+frame_done: .res 1
+ticks:      .res 1
+ptr:        .res 2
+tmp:        .res 6
+oam_i:      .res 1
+cam:        .res 1       ; 0..CAM_MAX
+shown_x:    .res 1       ; scroll of the frame being drawn
+col_f:      .res 1       ; ExRAM holds stage columns col_f+1 .. col_f+32
+cptr:       .res 2
+banks:      .res 2       ; sprite CHR bank of each fighter
+jvx:        .res 2       ; jump drift: 0 none, 1 right, 2 left
+mode:       .res 1       ; 0 selection screen, 1 fight
+cursor:     .res 2       ; card 0..7 of each player
+ready_p:    .res 2       ; player confirmed
+countdown:  .res 1
+wins:       .res 2       ; rounds won in this match
+over_t:     .res 1       ; frames since the round ended
+beaten:     .res 1       ; bit per character player 1 has beaten
+versus:     .res 1       ; a second person is playing
+winner:     .res 1
+post_t:     .res 1
+by_p1:      .res 1       ; player 1 picked the opponent
+sfx_pos:    .res 1
+sfx_busy:   .res 1       ; priority of the effect playing, 0 if none
+sfx_y:      .res 1
+sfx_pulse:  .res 1       ; the effect is using pulse 1
+m_on:       .res 1
+m_ptr:      .res 8       ; four voices
+m_left:     .res 4       ; frames left of the note
+m_len:      .res 4
+m_note:     .res 4
+m_age:      .res 4
+m_hi1:      .res 1       ; last period high bytes written
+m_hi2:      .res 1
+m_hi3:      .res 1
+m_seg:      .res 1       ; register stream: pattern frame and register copy
+m_st:       .res 8
+; per fighter, filled from its character when the fight loads
+f_char:     .res 2
+f_idle:     .res 2
+f_jump:     .res 2
+f_crouch:   .res 2
+f_block:    .res 2
+f_cblock:   .res 2
+f_spec:     .res 2
+f_cyc:      .res 2
+f_icyc:     .res 2
+f_walkl:    .res 2
+f_walkh:    .res 2
+f_jvl:      .res 2
+f_jvh:      .res 2
+f_cup:      .res 2
+
+; per-fighter arrays, index X = 0 or 1
+xl:     .res 2
+xh:     .res 2
+yl:     .res 2       ; height above floor, 8.8
+yh:     .res 2
+vyl:    .res 2
+vyh:    .res 2
+face:   .res 2       ; 0 right, 1 left
+move:   .res 2       ; 0 free, 1 weak, 2 strong
+stepi:  .res 2
+timer:  .res 2
+frame:  .res 2
+hold:   .res 2
+pad:    .res 2
+prev:   .res 2
+health: .res 2
+stun:   .res 2
+landed: .res 2       ; current attack already connected
+hitnow: .res 2
+walking:.res 2
+guard:  .res 2       ; blockstun: 1 standing, 2 crouching
+fly:    .res 2       ; a special move is carrying the fighter
+late:   .res 2       ; the charge kick was pressed just after leaving the ground
+lastd:  .res 2       ; direction on the previous frame
+dir:    .res 2       ; numpad direction relative to facing
+button: .res 2       ; button being held ($80 A, $40 B)
+motion: .res 2       ; motion latched when that button was pressed
+seqp:   .res 6       ; progress of qcf, qcb, dp (index fighter + 2*motion)
+seqt:   .res 6
+ready:  .res 10      ; motion completed recently (fighter + 2*(id-1))
+chgb:   .res 2
+keepb:  .res 2
+chgd:   .res 2
+keepd:  .res 2
+pon:    .res 2       ; projectile of each fighter
+pxl:    .res 2
+pxh:    .res 2
+py:     .res 2
+pmv:    .res 2       ; move that fired it
+pface:  .res 2
+
+.segment "RODATA"
+.include "build/data.inc"
+.include "build/stage.inc"
+.include "build/select.inc"
+.include "src/sfx.inc"
+.include "build/music.inc"
+.segment "CODE"
+.include "src/player.inc"
+.include "build/post.inc"
+card_left:  .byte 1, 17              ; result card columns (read with the load bank mapped)
+
+sequences: .byte 2,3,6, 2,1,4, 6,2,3      ; qcf, qcb, dp
+priority:  .byte 3,1,2,4,5                ; dp beats qcf
+is_back:    .byte 0, 1,0,0, 1,0,0, 1,0,0  ; indexed by numpad direction
+is_forward: .byte 0, 0,0,1, 0,0,1, 0,0,1
+
+.proc game_init
+  ldx #1
+loop:
+  lda #0
+  sta xl,x
+  sta yl,x
+  sta yh,x
+  sta vyl,x
+  sta vyh,x
+  sta move,x
+  sta hold,x
+  sta stun,x
+  sta hitnow,x
+  sta jvx,x
+  sta guard,x
+  sta fly,x
+  sta late,x
+  txa
+  sta face,x
+  lda #HEALTH
+  sta health,x
+  lda f_idle,x
+  sta frame,x
+  dex
+  bpl loop
+  ldx #(pface+2-dir-1)
+  lda #0
+clear:
+  sta dir,x
+  dex
+  bpl clear
+  lda #80
+  sta xh
+  lda #176
+  sta xh+1
+  rts
+.endproc
+
+.proc read_pads
+  lda pad
+  sta prev
+  lda pad+1
+  sta prev+1
+  lda #1
+  sta $4016
+  lda #0
+  sta $4016
+  ldy #8
+loop:
+  lda $4016
+  and #3
+  cmp #1
+  rol pad
+  lda $4017
+  and #3
+  cmp #1
+  rol pad+1
+  dey
+  bne loop
+  rts
+.endproc
+
+; X = fighter. Turn the pad into a direction and advance the motion matchers.
+.proc read_motion
+  lda dir,x
+  sta lastd,x
+  lda #5
+  sta tmp
+  lda pad,x
+  and #BTN_RIGHT
+  beq :+
+  lda #1
+  sta tmp+1
+  jmp horizontal
+: lda pad,x
+  and #BTN_LEFT
+  beq vertical
+  lda #$FF
+  sta tmp+1
+horizontal:
+  lda face,x
+  beq :+
+  lda #0
+  sec
+  sbc tmp+1
+  sta tmp+1
+: lda tmp
+  clc
+  adc tmp+1
+  sta tmp
+vertical:
+  lda pad,x
+  and #BTN_UP
+  beq :+
+  lda tmp
+  clc
+  adc #3
+  sta tmp
+: lda pad,x
+  and #BTN_DOWN
+  beq :+
+  lda tmp
+  sec
+  sbc #3
+  sta tmp
+: lda tmp
+  sta dir,x
+
+  txa                ; age completed motions
+  tay
+age:
+  lda ready,y
+  beq :+
+  sec
+  sbc #1
+  sta ready,y
+: iny
+  iny
+  cpy #10
+  bcc age
+
+  lda #0             ; tmp+1 = start of this motion in the sequence table
+  sta tmp+1
+  txa
+  tay                ; Y = fighter + 2*motion
+sequence:
+  lda seqt,y
+  beq expired
+  sec
+  sbc #1
+  sta seqt,y
+  bne advance
+expired:
+  lda #0
+  sta seqp,y
+advance:
+  lda tmp+1          ; dragon punch: forward, anything downward, forward again
+  cmp #6
+  bne exact
+  lda seqp,y
+  beq exact
+  cmp #2
+  beq last_step
+  lda dir,x
+  cmp #2
+  beq loose_match
+  cmp #3
+  beq loose_match
+  bne exact
+last_step:           ; down-forward or forward, newly pressed or released into
+  lda dir,x
+  cmp lastd,x
+  beq exact
+  cmp #3
+  beq loose_match
+  cmp #6
+  bne exact
+loose_match:
+  jmp matched
+exact:
+  lda seqp,y
+  clc
+  adc tmp+1
+  sty tmp+2
+  tay
+  lda sequences,y
+  ldy tmp+2
+  cmp dir,x
+  bne differs
+  cpy #4             ; matcher 2 (either fighter) finishes only through last_step
+  bcc matched
+  cpy #6
+  bcs matched
+  lda seqp,y
+  cmp #2
+  bne matched
+differs:
+  lda tmp+1          ; quarter circles (the first two) may skip the diagonal
+  cmp #6
+  bcs restart
+  lda seqp,y
+  cmp #1
+  bne restart
+  sty tmp+2
+  ldy tmp+1
+  iny
+  iny
+  lda sequences,y
+  ldy tmp+2
+  cmp dir,x
+  bne restart
+  lda #2
+  sta seqp,y
+  jmp matched
+restart:
+  sty tmp+2          ; not the next step: a new first step restarts
+  ldy tmp+1
+  lda sequences,y
+  ldy tmp+2
+  cmp dir,x
+  bne next
+  lda #0
+  sta seqp,y
+matched:
+  lda seqp,y
+  clc
+  adc #1
+  sta seqp,y
+  cmp #3
+  lda #WINDOW
+  sta seqt,y
+  bcc next
+  lda #BUTTON_WINDOW
+  sta ready,y        ; ids 1..3 share the index of their matcher
+  lda #0
+  sta seqp,y
+next:
+  iny
+  iny
+  lda tmp+1
+  clc
+  adc #3
+  sta tmp+1
+  cmp #9
+  bcs sequences_done
+  jmp sequence
+sequences_done:
+
+  ; charge back, then forward
+  ldy dir,x
+  lda is_back,y
+  beq not_back
+  lda chgb,x
+  cmp #CHARGE
+  bcs full_b
+  inc chgb,x
+  bne charge_down
+full_b:
+  lda #CHARGE_WINDOW
+  sta keepb,x
+  bne charge_down
+not_back:
+  lda #0
+  sta chgb,x
+  lda keepb,x
+  beq charge_down
+  dec keepb,x
+  lda is_forward,y
+  beq charge_down
+  lda #BUTTON_WINDOW
+  sta ready+6,x
+  lda #0
+  sta keepb,x
+charge_down:
+  lda dir,x
+  cmp #4
+  bcs not_down
+  lda chgd,x
+  cmp #CHARGE
+  bcs full_d
+  inc chgd,x
+  rts
+full_d:
+  lda #CHARGE_WINDOW
+  sta keepd,x
+  rts
+not_down:
+  lda #0
+  sta chgd,x
+  lda keepd,x
+  beq done
+  dec keepd,x
+  lda dir,x
+  cmp #7
+  bcc done
+  lda #BUTTON_WINDOW
+  sta ready+8,x
+  lda #0
+  sta keepd,x
+done:
+  rts
+.endproc
+
+; returns A = 0 standing, 1 crouching, 2 airborne
+.proc get_stance
+  lda late,x
+  beq :+
+  lda #0
+  rts
+: lda yh,x
+  ora yl,x
+  beq grounded
+  lda #2
+  rts
+grounded:
+  lda dir,x
+  cmp #4
+  lda #0
+  bcs :+
+  lda #1
+: rts
+.endproc
+
+; A = motion id, button,x set. Y = slot in "special"; Z clear if a move uses it.
+.proc has_move
+  sta tmp+3
+  jsr get_stance
+  asl a
+  ldy button,x
+  cpy #BTN_B
+  bne :+
+  clc
+  adc #1
+: sta tmp+2          ; stance*2 + button
+  asl a
+  clc
+  adc tmp+2
+  asl a              ; times 6 motions
+  clc
+  adc tmp+3
+  asl a
+  clc
+  adc f_spec,x
+  tay
+  lda special,y
+  ora special+1,y
+  rts
+.endproc
+
+; On a fresh press: latch the best completed motion for this button.
+.proc latch_motion
+  lda #0
+  sta motion,x
+  ldy #0
+try:
+  sty tmp+4
+  lda priority,y
+  sta tmp+5          ; motion id
+  sec
+  sbc #1
+  asl a
+  sta tmp+2
+  txa
+  ora tmp+2
+  tay
+  lda ready,y
+  beq next
+  lda tmp+5
+  jsr has_move
+  beq next
+  lda tmp+5
+  sta motion,x
+  txa                ; consume every completed motion
+  tay
+  lda #0
+: sta ready,y
+  iny
+  iny
+  cpy #10
+  bcc :-
+  rts
+next:
+  ldy tmp+4
+  iny
+  cpy #5
+  bcc try
+  rts
+.endproc
+
+; X = fighter
+.proc update
+  jsr read_motion
+  lda #0
+  sta walking,x
+  lda stun,x
+  beq not_stunned
+  dec stun,x
+  jmp pose
+not_stunned:
+  lda #0
+  sta guard,x
+  lda move,x
+  beq free
+  jmp attacking
+free:
+  txa                ; face the opponent while on the ground
+  eor #1
+  tay
+  lda yh,x
+  bne buttons
+  lda hold,x
+  bne buttons
+  lda xh,x
+  cmp xh,y
+  lda #0
+  rol a
+  sta face,x
+buttons:
+  lda hold,x
+  bne counting
+  lda prev,x
+  eor #$FF
+  and pad,x          ; newly pressed
+  and #(BTN_A|BTN_B)
+  beq movement
+  bpl :+
+  lda #BTN_A
+: sta button,x
+  lda #0
+  sta late,x
+  lda button,x
+  cmp #BTN_B
+  bne :+
+  lda f_cup,x
+  beq :+
+  lda ready+8,x
+  beq :+
+  lda yh,x
+  beq :+
+  inc late,x
+: jsr latch_motion
+  lda motion,x
+  bne counting
+  jsr has_move       ; A = 0: is there a plain move for this button?
+  beq movement
+counting:
+  lda pad,x
+  and button,x
+  beq released
+  lda motion,x       ; the direction may still be on its way
+  bne :+
+  jsr latch_motion
+: inc hold,x
+  lda hold,x
+  cmp #HOLD_TICKS
+  bcc pending
+  lda #1             ; strong
+  bne choose
+released:
+  lda #0             ; weak
+choose:
+  sta tmp+4
+  lda motion,x
+  jsr has_move
+  tya
+  clc
+  adc tmp+4
+  tay
+  lda special,y
+  bne start
+  sta hold,x
+  sta late,x
+  jmp movement
+start:
+  jmp start_move
+pending:
+  lda motion,x
+  beq movement
+  jmp pose           ; stand still while a special is pending
+movement:
+  lda yh,x
+  ora yl,x
+  bne pose           ; no steering in the air
+  sta vyl,x
+  sta jvx,x
+  lda pad,x
+  and #BTN_UP
+  beq grounded
+  lda f_cup,x        ; give the button a moment after a down-up charge
+  beq jump_now
+  lda ready+8,x
+  cmp #BUTTON_WINDOW-8
+  bcs pose
+jump_now:
+  lda f_jvl,x
+  sta vyl,x
+  lda f_jvh,x
+  sta vyh,x
+  lda pad,x
+  and #(BTN_LEFT|BTN_RIGHT)  ; right = 1, left = 2
+  sta jvx,x
+  jmp pose
+grounded:
+  lda dir,x
+  cmp #4
+  bne :+
+  jsr threat
+  bne pose           ; stand and guard
+: lda pad,x
+  and #BTN_DOWN
+  bne pose           ; crouching
+  lda pad,x
+  and #BTN_RIGHT
+  beq not_right
+  jsr step_right
+  inc walking,x
+not_right:
+  lda pad,x
+  and #BTN_LEFT
+  beq pose
+  jsr step_left
+  inc walking,x
+pose:
+  jsr stance_frame
+  jmp gravity
+
+start_move:
+  sta move,x
+  tay
+  lda move_sfx-1,y
+  jsr sfx_play
+  lda #0
+  sta hold,x
+  sta landed,x
+  sta stepi,x
+  sta late,x
+  jsr load_step
+  jmp gravity
+
+attacking:
+  lda stepi,x        ; the first step of an attack can still become a special
+  bne running
+  jsr latch_motion
+  lda motion,x
+  beq running
+  jsr has_move
+  lda special,y
+  beq running
+  cmp move,x
+  beq running
+  jmp start_move
+running:
+  dec timer,x
+  bne gravity
+  inc stepi,x
+  inc stepi,x
+  jsr load_step
+  lda move,x
+  beq pose
+gravity:
+  lda yh,x
+  ora yl,x
+  ora vyl,x
+  ora vyh,x
+  beq done
+  lda fly,x
+  beq drift
+  jsr fly_forward
+  ldy move,x
+  lda stepi,x
+  cmp fly_until-1,y
+  bcs fall
+  rts                ; hovering: height stays put
+drift:
+  lda jvx,x
+  cmp #1
+  bne :+
+  jsr step_right
+: lda jvx,x
+  cmp #2
+  bne :+
+  jsr step_left
+:
+fall:
+  clc
+  lda yl,x
+  adc vyl,x
+  sta yl,x
+  lda yh,x
+  adc vyh,x
+  sta yh,x
+  sec
+  lda vyl,x
+  sbc #<GRAV
+  sta vyl,x
+  lda vyh,x
+  sbc #>GRAV
+  sta vyh,x
+  lda yh,x
+  cmp #200           ; wrapped below the floor
+  bcc done
+  lda #0
+  sta yl,x
+  sta yh,x
+  sta vyl,x
+  sta vyh,x
+  sta jvx,x
+  ldy move,x
+  beq done
+  lda fly,x
+  beq :+
+  lda #0             ; landing moves a flight on to its recovery step
+  sta fly,x
+  inc stepi,x
+  inc stepi,x
+  jmp load_step
+: lda move_air-1,y
+  beq done
+  lda #0             ; landing ends a jump attack
+  sta move,x
+  lda f_idle,x
+  sta frame,x
+done:
+  rts
+.endproc
+
+.proc step_right
+  clc
+  lda xl,x
+  adc f_walkl,x
+  sta xl,x
+  lda xh,x
+  adc f_walkh,x
+  sta xh,x
+  rts
+.endproc
+
+.proc step_left
+  sec
+  lda xl,x
+  sbc f_walkl,x
+  sta xl,x
+  lda xh,x
+  sbc f_walkh,x
+  sta xh,x
+  rts
+.endproc
+
+; X = fighter. Z clear if the opponent is attacking or has a projectile out.
+.proc threat
+  txa
+  eor #1
+  tay
+  lda move,y
+  ora pon,y
+  rts
+.endproc
+
+; the pose of a fighter that is not attacking
+.proc stance_frame
+  lda stun,x
+  beq awake
+  lda guard,x
+  beq idle
+  cmp #2
+  beq low_guard
+  bne high_guard
+awake:
+  jsr get_stance
+  cmp #2
+  bne :+
+  lda f_jump,x
+  jmp set
+: cmp #1
+  bne standing
+  lda dir,x
+  cmp #1             ; down and away
+  bne :+
+  jsr threat
+  bne low_guard
+: lda f_crouch,x
+  jmp set
+standing:
+  lda dir,x
+  cmp #4             ; away
+  bne :+
+  jsr threat
+  bne high_guard
+: lda walking,x
+  beq breathe
+  lda ticks
+  lsr a
+  lsr a
+  lsr a
+  and #3
+  clc
+  adc f_cyc,x
+  tay
+  lda dir,x
+  cmp #4
+  beq backward
+  lda walk_forward,y
+  jmp set
+backward:
+  lda walk_back,y
+  jmp set
+high_guard:
+  lda f_block,x
+  jmp set
+low_guard:
+  lda f_cblock,x
+  jmp set
+breathe:             ; 8 steps of 8 ticks; fighter 2 is half a cycle behind
+  txa
+  asl a
+  asl a
+  asl a
+  asl a
+  asl a
+  adc ticks
+  lsr a
+  lsr a
+  lsr a
+  and #7
+  clc
+  adc f_icyc,x
+  tay
+  lda idle_cycle,y
+  jmp set
+idle:
+  lda f_idle,x
+set:
+  sta frame,x
+  rts
+.endproc
+
+.proc load_step
+  ldy move,x
+  lda move_lo-1,y
+  sta ptr
+  lda move_hi-1,y
+  sta ptr+1
+  ldy stepi,x
+  lda (ptr),y
+  cmp #$FF
+  beq finished
+  sta frame,x
+  iny
+  lda (ptr),y
+  sta timer,x
+  ldy move,x
+  lda stepi,x
+  cmp fly_from-1,y
+  bne :+
+  jsr take_off
+: lda stepi,x
+  cmp #2             ; projectiles appear as the second step starts
+  bne :+
+  ldy move,x
+  lda proj_has-1,y
+  beq :+
+  lda pon,x
+  bne :+             ; one on screen per fighter
+  jsr spawn
+: rts
+finished:
+  lda #0
+  sta move,x
+  lda f_idle,x
+  sta frame,x
+  rts
+.endproc
+
+; X = fighter, Y = its move
+.proc take_off
+  lda #1
+  sta fly,x
+  lda fly_height-1,y
+  beq :+
+  sta yh,x
+  lda #0
+  sta yl,x
+:
+  lda fly_vyl-1,y
+  sta vyl,x
+  lda fly_vyh-1,y
+  sta vyh,x
+  rts
+.endproc
+
+; X = fighter, carried the way it faces
+.proc fly_forward
+  ldy move,x
+  lda face,x
+  bne left
+  clc
+  lda xl,x
+  adc fly_vxl-1,y
+  sta xl,x
+  lda xh,x
+  adc fly_vxh-1,y
+  sta xh,x
+  rts
+left:
+  sec
+  lda xl,x
+  sbc fly_vxl-1,y
+  sta xl,x
+  lda xh,x
+  sbc fly_vxh-1,y
+  sta xh,x
+  rts
+.endproc
+
+.proc clamp_x
+  lda xh,x
+  cmp #XMIN
+  bcs low_ok
+  lda #XMIN
+  sta xh,x
+low_ok:
+  cmp #XMAX+1
+  lda xh,x
+  cmp #XMAX+1
+  bcc done
+  lda #XMAX
+  sta xh,x
+done:
+  rts
+.endproc
+
+; X = owner, Y = its move
+.proc spawn
+  sty pmv,x
+  lda xh,x
+  sta tmp
+  lda face,x
+  sta pface,x
+  bne left
+  lda proj_at_x-1,y
+  jmp place
+left:
+  lda #0
+  sec
+  sbc proj_at_x-1,y
+place:
+  jsr add_clamped
+  sta pxh,x
+  lda yh,x
+  clc
+  adc proj_at_y-1,y
+  sta py,x
+  lda #0
+  sta pxl,x
+  lda #1
+  sta pon,x
+  rts
+.endproc
+
+; X = owner
+.proc move_projectile
+  lda pon,x
+  beq done
+  ldy pmv,x
+  lda pface,x
+  bne left
+  clc
+  lda pxl,x
+  adc proj_spd_lo-1,y
+  sta pxl,x
+  lda pxh,x
+  adc proj_spd_hi-1,y
+  sta pxh,x
+  bcs gone
+  cmp #248
+  bcs gone
+  rts
+left:
+  sec
+  lda pxl,x
+  sbc proj_spd_lo-1,y
+  sta pxl,x
+  lda pxh,x
+  sbc proj_spd_hi-1,y
+  sta pxh,x
+  bcc gone
+  cmp #8
+  bcc gone
+done:
+  rts
+gone:
+  lda #0
+  sta pon,x
+  rts
+.endproc
+
+; opposing projectiles cancel each other
+.proc clash
+  lda pon
+  and pon+1
+  beq done
+  lda pxh
+  sec
+  sbc pxh+1
+  bcs :+
+  eor #$FF
+  adc #1
+: cmp #12
+  bcs done
+  lda py
+  sec
+  sbc py+1
+  bcs :+
+  eor #$FF
+  adc #1
+: cmp #8
+  bcs done
+  lda #0
+  sta pon
+  sta pon+1
+done:
+  rts
+.endproc
+
+; X = owner. Test its projectile against the other fighter.
+.proc projectile_hit
+  lda pon,x
+  beq done
+  ldy pmv,x
+  lda py,x
+  clc
+  adc proj_by-1,y    ; signed, projectiles fly above the floor
+  sta tmp+1
+  clc
+  adc proj_bh-1,y
+  sta tmp+2
+  lda pxh,x
+  sta tmp
+  lda proj_bw-1,y
+  sta tmp+4
+  lda pface,x
+  bne left
+  lda proj_bx-1,y
+  jmp span
+left:
+  lda #0
+  sec
+  sbc proj_bx-1,y
+  sec
+  sbc proj_bw-1,y
+span:
+  sta tmp+5
+  txa
+  pha
+  eor #1
+  tax
+  jsr overlaps_hurt
+  pla
+  tax
+  bcc done
+  lda #0
+  sta pon,x
+  ldy pmv,x
+  lda move_damage-1,y
+  sta tmp
+  lda pface,x
+  sta tmp+1
+  txa
+  eor #1
+  tay
+  jsr damage
+done:
+  rts
+.endproc
+
+; keep grounded fighters from overlapping
+.proc push_apart
+  lda yh
+  ora yh+1
+  bne done
+  ldx #0             ; X = left fighter, Y = right fighter
+  ldy #1
+  lda xh
+  cmp xh+1
+  bcc ordered
+  ldx #1
+  ldy #0
+ordered:
+  lda xh,y
+  sec
+  sbc xh,x
+  cmp #BODY
+  bcs done
+  lda xh,x
+  cmp #XMIN+1
+  bcc right
+  dec xh,x
+right:
+  lda xh,y
+  cmp #XMAX
+  bcs done
+  clc
+  adc #1             ; A still holds xh,y
+  sta xh,y
+done:
+  rts
+.endproc
+
+; tmp = fighter x + signed offset A, limited to 0..255
+.proc add_clamped
+  bmi negative
+  clc
+  adc tmp
+  bcc done
+  lda #255
+  rts
+negative:
+  clc
+  adc tmp
+  bcs done
+  lda #0
+done:
+  rts
+.endproc
+
+; X = defender. tmp = origin x, tmp+5 = signed left edge, tmp+4 = width,
+; tmp+1..tmp+2 = vertical span. Carry set if it touches the hurt box.
+.proc overlaps_hurt
+  lda tmp+5
+  clc
+  adc tmp+4
+  php
+  lda tmp+5
+  jsr add_clamped
+  sta tmp+3          ; left edge
+  plp
+  lda tmp+5
+  clc
+  adc tmp+4
+  jsr add_clamped
+  sta tmp+4          ; right edge
+  ldy frame,x
+  lda hurt_y,y
+  clc
+  adc yh,x
+  cmp tmp+2
+  bcs miss
+  adc hurt_h,y
+  cmp tmp+1
+  bcc miss
+  lda xh,x
+  sta tmp
+  lda hurt_x,y       ; hurt boxes are mirrored around the fighter
+  jsr add_clamped
+  cmp tmp+4
+  bcs miss
+  lda hurt_x,y
+  clc
+  adc hurt_w,y
+  jsr add_clamped
+  cmp tmp+3
+  bcc miss
+  sec
+  rts
+miss:
+  clc
+  rts
+.endproc
+
+; X = attacker. Sets hitnow,x if its hit box touches the other hurt box.
+.proc check_hit
+  lda #0
+  sta hitnow,x
+  lda move,x
+  beq no
+  lda landed,x
+  bne no
+  ldy frame,x
+  lda hit_w,y
+  beq no
+  sta tmp+4
+  lda hit_y,y
+  clc
+  adc yh,x
+  sta tmp+1
+  adc hit_h,y
+  sta tmp+2
+  lda xh,x
+  sta tmp
+  lda face,x
+  bne left
+  lda hit_x,y
+  jmp span
+left:
+  lda #0
+  sec
+  sbc hit_x,y
+  sec
+  sbc hit_w,y
+span:
+  sta tmp+5
+  txa
+  pha
+  eor #1
+  tax
+  jsr overlaps_hurt
+  pla
+  tax
+  bcc no
+  inc hitnow,x
+no:
+  rts
+.endproc
+
+; Y = defender, tmp = damage, tmp+1 = 0 to push right, else left
+.proc damage
+  lda move,y
+  ora yh,y
+  ora yl,y
+  bne hurt
+  lda stun,y         ; a fighter already hit cannot start blocking
+  beq :+
+  lda guard,y
+  beq hurt
+: lda #1
+  sta tmp+2
+  lda dir,y
+  cmp #4
+  beq blocked
+  inc tmp+2
+  cmp #1
+  bne hurt
+blocked:
+  lda tmp+2
+  sta guard,y
+  lda #10
+  sta stun,y
+  lda #0
+  sta hold,y
+  lda tmp+2
+  cmp #2
+  beq low
+  lda f_block,y
+  jmp :+
+low:
+  lda f_cblock,y
+: sta frame,y
+  jmp push
+hurt:
+  lda #SFX_HIT
+  jsr sfx_play
+  lda #0
+  sta guard,y
+  lda health,y
+  sec
+  sbc tmp
+  bcs store
+  lda #0
+store:
+  sta health,y
+  lda #STUN
+  sta stun,y
+  lda #0
+  sta move,y
+  sta hold,y
+  sta jvx,y
+  cmp fly,y          ; A = 0
+  beq :+
+  sta fly,y          ; knocked out of a flight: drop from here
+  sta vyl,y
+  sta vyh,y
+: lda f_idle,y
+  sta frame,y
+push:
+  lda tmp+1
+  bne push_left
+  lda xh,y
+  clc
+  adc #6
+  sta xh,y
+  rts
+push_left:
+  lda xh,y
+  sec
+  sbc #6
+  sta xh,y
+  rts
+.endproc
+
+; X = attacker
+.proc apply_hit
+  lda hitnow,x
+  beq done
+  inc landed,x
+  ldy move,x
+  lda move_damage-1,y
+  sta tmp
+  lda face,x
+  sta tmp+1
+  txa
+  eor #1
+  tay
+  jsr damage
+done:
+  rts
+.endproc
+
+; X = owner. Two sprites, flipped when flying left.
+.proc draw_projectile
+  lda pon,x
+  beq done
+  lda #FLOOR-9
+  sec
+  sbc py,x
+  sta tmp            ; y
+  lda pxh,x
+  sec
+  sbc #8
+  sta tmp+1          ; left x
+  lda ticks          ; table index: fighter*4 + animation*2
+  and #4
+  lsr a
+  sta tmp+2
+  lda f_char,x
+  asl a
+  asl a
+  clc
+  adc tmp+2
+  sta tmp+2
+  ldy f_char,x
+  lda proj_pal,y
+  sta tmp+3
+  lda pface,x
+  beq :+
+  lda tmp+3
+  ora #$40
+  sta tmp+3
+: ldy oam_i
+  lda tmp
+  sta OAM,y
+  sta OAM+4,y
+  lda tmp+3
+  sta OAM+2,y
+  sta OAM+6,y
+  lda tmp+1
+  sta OAM+3,y
+  clc
+  adc #8
+  sta OAM+7,y
+  lda pface,x
+  clc
+  adc tmp+2
+  tax                ; facing left: tiles swap places
+  lda proj_tiles,x
+  sta OAM+1,y
+  txa
+  eor #1
+  tax
+  lda proj_tiles,x
+  sta OAM+5,y
+  tya
+  clc
+  adc #8
+  sta oam_i
+done:
+  rts
+.endproc
+
+; Fighters and projectiles live in screen coordinates: scrolling shifts them all.
+.proc camera
+  lda xh
+  ldy xh+1
+  cmp xh+1
+  bcc :+
+  tay
+  lda xh+1
+: sta tmp            ; leftmost fighter
+  sty tmp+1          ; rightmost
+  lda xh
+  clc
+  adc xh+1
+  ror a
+  cmp #137
+  bcc check_left
+  sec
+  sbc #136
+  cmp #4
+  bcc :+
+  lda #3
+: sta tmp+2          ; wanted pixels
+  lda #CAM_MAX
+  sec
+  sbc cam
+  jsr limit
+  lda tmp
+  sec
+  sbc #XMIN
+  bcs :+
+  lda #0
+: jsr limit
+  lda tmp+2
+  beq done
+  clc
+  adc cam
+  sta cam
+  lda #0
+  sec
+  sbc tmp+2
+  jmp shift
+check_left:
+  cmp #120
+  bcs done
+  sta tmp+2
+  lda #120
+  sec
+  sbc tmp+2
+  cmp #4
+  bcc :+
+  lda #3
+: sta tmp+2
+  lda cam
+  jsr limit
+  lda #XMAX
+  sec
+  sbc tmp+1
+  bcs :+
+  lda #0
+: jsr limit
+  lda tmp+2
+  beq done
+  lda cam
+  sec
+  sbc tmp+2
+  sta cam
+  lda tmp+2
+shift:               ; A = signed pixels to move everything by
+  sta tmp+3
+  ldx #1
+each:
+  lda xh,x
+  clc
+  adc tmp+3
+  sta xh,x
+  lda tmp+3
+  bmi leftward
+  clc
+  adc pxh,x
+  bcc keep
+  bcs drop
+leftward:
+  clc
+  adc pxh,x
+  bcs keep
+drop:
+  ldy #0
+  sty pon,x
+keep:
+  sta pxh,x
+  dex
+  bpl each
+done:
+  rts
+limit:               ; tmp+2 = min(tmp+2, A)
+  cmp tmp+2
+  bcs :+
+  sta tmp+2
+: rts
+.endproc
+
+; A = stage column. ExRAM must be writable.
+.proc write_column
+  cmp #STAGE_COLS
+  bcc :+
+  rts
+: tay
+  and #31
+  tax
+  lda col_lo,y
+  sta cptr
+  lda col_hi,y
+  sta cptr+1
+  ldy #0
+.repeat 26, row
+  lda (cptr),y
+  sta $5C80+row*32,x
+  iny
+.endrepeat
+  rts
+.endproc
+
+; at most one new column per frame, the camera moves 3 px at most
+.proc scroll_columns
+  lda cam
+  lsr a
+  lsr a
+  lsr a
+  cmp col_f
+  beq done
+  ldy #2
+  sty $5104
+  bcc leftward
+  inc col_f
+  lda col_f
+  clc
+  adc #32
+  jsr write_column
+  jmp restore
+leftward:
+  lda col_f
+  dec col_f
+  jsr write_column
+restore:
+  lda #1
+  sta $5104
+done:
+  rts
+.endproc
+
+; X = fighter. Append its metasprite to OAM.
+.proc draw
+  ldy frame,x
+  lda frame_bank,y
+  sta banks,x
+  lda meta_lo,y
+  sta ptr
+  lda meta_hi,y
+  sta ptr+1
+  txa
+  asl a
+  asl a
+  asl a
+  asl a
+  asl a
+  asl a
+  asl a              ; fighter 1 uses the second 2 KB slot: tile + 128
+  sta tmp+5
+  stx tmp+1          ; body palette
+  txa
+  clc
+  adc #2
+  sta tmp+4          ; bandana palette: 2 white, 3 yellow
+  lda guard,x
+  bne :+
+  lda stun,x
+  and #2
+  beq :+
+  lda #2
+  sta tmp+1
+: lda #FLOOR-1
+  sec
+  sbc yh,x
+  sta tmp+2          ; base y
+  lda xh,x
+  sta tmp+3          ; base x
+  lda face,x
+  pha
+  ldy #0
+  lda (ptr),y
+  sta tmp            ; sprite count
+  iny
+  pla
+  sta cptr           ; scratch: facing
+  ldx oam_i
+loop:
+  lda (ptr),y        ; dx
+  iny
+  pha
+  lda cptr
+  beq straight
+  pla
+  eor #$FF
+  sec
+  sbc #7             ; -dx - 8
+  jmp place
+straight:
+  pla
+place:
+  cmp #$80
+  bcs negative
+  adc tmp+3
+  bcs skip
+  bcc visible
+negative:
+  clc
+  adc tmp+3
+  bcc skip
+visible:
+  sta OAM+3,x
+  lda (ptr),y        ; dy
+  iny
+  clc
+  adc tmp+2
+  sta OAM,x
+  lda (ptr),y        ; tile
+  iny
+  clc
+  adc tmp+5
+  sta OAM+1,x
+  lda (ptr),y        ; layer
+  iny
+  cmp #0
+  beq :+
+  lda tmp+4
+  bne attr
+: lda tmp+1
+attr:
+  pha
+  lda cptr
+  beq :+
+  pla
+  ora #$40
+  bne store
+: pla
+store:
+  sta OAM+2,x
+  inx
+  inx
+  inx
+  inx
+  jmp next
+skip:
+  iny
+  iny
+  iny
+next:
+  dec tmp
+  bne loop
+  stx oam_i
+  rts
+.endproc
+
+.proc build_oam
+  lda #0
+  sta oam_i
+  tax
+  jsr draw_projectile
+  ldx #1
+  jsr draw_projectile
+  lda ticks          ; alternate priority so overflow flickers, not vanishes
+  and #1
+  tax
+  pha
+  jsr draw
+  pla
+  eor #1
+  tax
+  jsr draw
+  ldx oam_i
+  lda #$FF
+hide:
+  sta OAM,x
+  inx
+  bne hide
+  rts
+.endproc
+
+.proc tick
+  inc ticks
+  jsr read_pads
+  lda health
+  beq over
+  lda health+1
+  beq over
+  ldx #0
+  jsr update
+  jsr clamp_x
+  ldx #1
+  jsr update
+  jsr clamp_x
+  jsr push_apart
+  ldx #0
+  jsr check_hit
+  ldx #1
+  jsr check_hit
+  ldx #0
+  jsr apply_hit
+  jsr clamp_x
+  ldx #1
+  jsr apply_hit
+  jsr clamp_x
+  ldx #0
+  jsr move_projectile
+  ldx #1
+  jsr move_projectile
+  jsr clash
+  ldx #0
+  jsr projectile_hit
+  jsr clamp_x
+  ldx #1
+  jsr projectile_hit
+  jsr clamp_x
+  ldx #0             ; projectile_hit moved the other fighter
+  jsr clamp_x
+  jsr camera
+  jmp build_oam
+over:
+  jmp round_over
+.endproc
+
+; a fighter is out: count the round, let both settle, then carry on
+.proc round_over
+  lda over_t
+  bne waiting
+  lda health
+  beq first_down
+  inc wins
+  bne counted
+first_down:
+  lda health+1
+  beq counted        ; both at once: no point for either
+  inc wins+1
+counted:
+  lda #0
+  sta pon
+  sta pon+1
+waiting:
+  inc over_t
+  lda over_t
+  cmp #150
+  bcs finished
+  lda #0             ; no more control
+  sta pad
+  sta pad+1
+  sta prev
+  sta prev+1
+  ldx #0
+  jsr update
+  jsr clamp_x
+  ldx #1
+  jsr update
+  jsr clamp_x
+  ldx #1
+loser:
+  lda health,x
+  ora yh,x
+  bne :+
+  lda f_crouch,x     ; head down
+  sta frame,x
+: dex
+  bpl loser
+  jmp build_oam
+finished:
+  lda wins
+  cmp #WINS_NEEDED
+  bcs match
+  lda wins+1
+  cmp #WINS_NEEDED
+  bcs match
+  jmp load_fight     ; next round
+match:
+  jmp load_post
+.endproc
+
+; A = card, X = player. 14x24 tiles whose numbers run on from the card's first.
+.proc draw_card
+  tay
+  lda post_lo,y
+  sta ptr
+  lda post_hi,y
+  sta ptr+1
+  lda post_tile,y
+  sta tmp            ; next tile number (low byte)
+  lda card_left,x
+  clc
+  adc #$60           ; row 3
+  sta tmp+1          ; low byte of the address in both memories
+  lda #0
+  sta tmp+2          ; high byte offset
+  lda #24
+  sta tmp+3
+row:
+  lda tmp+2
+  clc
+  adc #$20
+  sta $2006
+  lda tmp+1
+  sta $2006
+  sta cptr
+  lda tmp+2
+  clc
+  adc #$5C
+  sta cptr+1
+  ldy #0
+: lda (ptr),y
+  sta (cptr),y
+  lda tmp
+  sta $2007
+  inc tmp
+  iny
+  cpy #14
+  bne :-
+  lda ptr
+  clc
+  adc #14
+  sta ptr
+  bcc :+
+  inc ptr+1
+: lda tmp+1
+  clc
+  adc #32
+  sta tmp+1
+  bcc :+
+  inc tmp+2
+: dec tmp+3
+  bne row
+  rts
+.endproc
+
+.proc load_post
+  jsr screen_off
+  jsr music_stop
+  lda #0
+  sta winner
+  sta post_t
+  lda wins
+  cmp #WINS_NEEDED
+  bcs :+
+  inc winner
+: lda #$3F
+  sta $2006
+  ldx #0
+  stx $2006
+: lda post_pal,x
+  sta $2007
+  inx
+  cpx #16
+  bne :-
+  lda #$20
+  sta $2006
+  lda #0
+  sta $2006
+  lda #2             ; ExRAM as plain RAM while filling it
+  sta $5104
+  ldx #0             ; blank: tile 0 of bank 0 is empty
+  lda #0
+: sta $2007
+  sta $2007
+  sta $2007
+  sta $2007
+  sta $5C00,x
+  sta $5D00,x
+  sta $5E00,x
+  sta $5F00,x
+  inx
+  bne :-
+  lda #BANK_LOAD
+  sta $5115
+  ldx #1
+each:
+  txa
+  pha
+  lda f_char,x
+  asl a
+  cpx winner
+  beq :+
+  ora #1             ; the losing card
+: jsr draw_card
+  pla
+  tax
+  dex
+  bpl each
+  lda #BANK_PLAY
+  sta $5115
+  lda #1
+  sta $5104
+  lda #$FF           ; no sprites
+  ldx #0
+: sta OAM,x
+  inx
+  bne :-
+  lda #2
+  sta mode
+  jmp screen_on
+.endproc
+
+; wait a moment, then player 1 moves on
+.proc post_tick
+  inc ticks
+  jsr read_pads
+  lda post_t
+  cmp #60
+  bcs ready
+  inc post_t
+  rts
+ready:
+  lda prev
+  eor #$FF
+  and pad
+  and #(BTN_A|BTN_START)
+  bne go
+  rts
+go:
+  lda versus
+  bne menu
+  lda winner
+  bne menu           ; player 1 lost
+  ldy f_char+1
+  lda beaten
+  ora char_bit,y
+  sta beaten
+  ldy #0             ; the next fighter not yet beaten
+find:
+  lda beaten
+  and char_bit,y
+  beq found
+  iny
+  cpy #2
+  bne find
+menu:
+  jmp load_select    ; lost, two players, or champion
+found:
+  lda char_card,y
+  sta cursor+1
+  lda #0
+  sta wins
+  sta wins+1
+  jmp load_fight
+.endproc
+
+; A = health, Y = PPU address low byte. Ten tiles of 10 points each.
+.proc draw_bar
+  sta tmp
+  lda #$20
+  sta $2006
+  sty $2006
+  ldy #10
+loop:
+  lda tmp
+  beq empty
+  sec
+  sbc #10
+  bcs keep
+  lda #0
+keep:
+  sta tmp
+  lda #2
+  bne put
+empty:
+  lda #0
+put:
+  sta $2007
+  dey
+  bne loop
+  rts
+.endproc
+
+.segment "RESET"
+.proc reset
+  sei
+  cld
+  ldx #$FF
+  txs
+  inx
+  stx $2000
+  stx $2001
+  stx $4010
+  lda #$40
+  sta $4017
+  lda #1
+  sta $5100          ; PRG: two 16 KB banks
+  lda #BANK_PLAY
+  sta $5115
+  lda #$FF
+  sta $5117
+  lda #2
+  sta $5101          ; CHR: 2 KB banks
+  stx $5130
+  stx $5200          ; no split screen
+  stx $5204
+  lda #$44
+  sta $5105          ; vertical mirroring
+  bit $2002
+: bit $2002
+  bpl :-
+  txa
+: sta $00,x
+  sta $0300,x
+  inx
+  bne :-
+: bit $2002
+  bpl :-
+  jmp setup
+.endproc
+
+.segment "CODE"
+.proc screen_off
+  lda #0
+  sta $2000          ; NMI off
+  sta $2001
+  sta $5204          ; scanline IRQ off
+  bit $2002
+  rts
+.endproc
+
+.proc screen_on
+  bit $2002
+: bit $2002
+  bpl :-
+  lda #$A0           ; NMI on, 8x16 sprites
+  sta $2000
+  rts
+.endproc
+
+.proc load_select
+  jsr screen_off
+  jsr music_stop
+  lda #$3F
+  sta $2006
+  ldx #0
+  stx $2006
+: lda select_pal,x
+  sta $2007
+  inx
+  cpx #16
+  bne :-
+  ldx #0
+: lda cursor_pal,x
+  sta $2007
+  inx
+  cpx #16
+  bne :-
+  lda #$20
+  sta $2006
+  lda #0
+  sta $2006
+  lda #2             ; ExRAM as plain RAM while filling it
+  sta $5104
+  lda #BANK_LOAD
+  sta $5115
+  ldx #0
+: lda select_nt,x
+  sta $2007
+  lda select_ex,x
+  sta $5C00,x
+  inx
+  bne :-
+: lda select_nt+256,x
+  sta $2007
+  lda select_ex+256,x
+  sta $5D00,x
+  inx
+  bne :-
+: lda select_nt+512,x
+  sta $2007
+  lda select_ex+512,x
+  sta $5E00,x
+  inx
+  bne :-
+: lda select_nt+768,x
+  sta $2007
+  lda select_ex+768,x
+  sta $5F00,x
+  inx
+  bne :-
+  lda #BANK_PLAY
+  sta $5115
+  lda #1
+  sta $5104
+  lda #0
+  sta mode
+  sta wins
+  sta wins+1
+  sta beaten
+  sta ready_p
+  sta ready_p+1
+  sta by_p1
+  jsr select_oam
+  jmp screen_on
+.endproc
+
+; X = player
+.proc select_input
+  lda prev,x
+  eor #$FF
+  and pad,x          ; newly pressed
+  sta tmp
+  lda ready_p,x
+  beq choosing
+  lda tmp
+  and #BTN_B
+  beq done
+  lda #0
+  sta ready_p,x
+  rts
+choosing:
+  lda tmp
+  and #BTN_LEFT
+  beq :+
+  ldy #$FF
+  jsr sideways
+: lda tmp
+  and #BTN_RIGHT
+  beq :+
+  ldy #1
+  jsr sideways
+: lda tmp
+  and #(BTN_UP|BTN_DOWN)
+  beq :+
+  lda cursor,x
+  eor #4
+  sta cursor,x
+: lda tmp
+  and #BTN_A
+  beq done
+  ldy cursor,x
+  lda playable,y
+  beq done
+  sta ready_p,x
+done:
+  rts
+sideways:            ; Y = -1 or 1, wraps inside the row
+  sty tmp+1
+  lda cursor,x
+  clc
+  adc tmp+1
+  and #3
+  sta tmp+1
+  lda cursor,x
+  and #4
+  ora tmp+1
+  sta cursor,x
+  rts
+.endproc
+
+.proc select_tick
+  inc ticks
+  jsr read_pads
+  lda #0
+  sta tmp+2
+  lda ready_p        ; once confirmed, player 1 can also pick the opponent
+  beq own
+  lda ready_p+1
+  bne own
+  inc tmp+2
+  lda pad
+  and #(BTN_A|BTN_UP|BTN_DOWN|BTN_LEFT|BTN_RIGHT)
+  ora pad+1
+  sta pad+1
+  lda prev
+  and #(BTN_A|BTN_UP|BTN_DOWN|BTN_LEFT|BTN_RIGHT)
+  ora prev+1
+  sta prev+1
+own:
+  ldx #0
+  jsr select_input
+  ldx #1
+  jsr select_input
+  lda tmp+2
+  beq :+
+  lda ready_p+1
+  beq :+
+  lda pad
+  and #BTN_A
+  beq :+
+  sta by_p1
+: lda ready_p
+  bne confirmed
+  lda by_p1          ; cancelling also gives the opponent back
+  beq waiting
+  lda #0
+  sta by_p1
+  sta ready_p+1
+  beq waiting
+confirmed:
+  lda prev           ; player 1 may start without waiting for player 2
+  eor #$FF
+  and pad
+  and #BTN_START
+  bne go
+  lda ready_p+1
+  beq waiting
+  dec countdown
+  bne draw
+go:
+  lda #0             ; two people only if player 2 chose for themselves
+  ldy ready_p+1
+  beq :+
+  ldy by_p1
+  bne :+
+  lda #1
+: sta versus
+  jmp load_fight
+waiting:
+  lda #30
+  sta countdown
+draw:
+  jmp select_oam
+.endproc
+
+; A = x, tmp+1 = y, tmp+2 = tile, tmp+3 = attributes, X = OAM offset
+.proc put_sprite
+  sta OAM+3,x
+  lda tmp+1
+  sta OAM,x
+  lda tmp+2
+  sta OAM+1,x
+  lda tmp+3
+  sta OAM+2,x
+  inx
+  inx
+  inx
+  inx
+  rts
+.endproc
+
+; Cursors: corners blink until confirmed. Sharing a card, each player keeps one side.
+.proc select_oam
+  ldx #0
+  ldy #0             ; player
+player:
+  sty tmp+4
+  lda cursor,y
+  sta tmp+5
+  lda ready_p,y
+  bne shown
+  lda ticks
+  and #8
+  beq label
+shown:
+  lda cursor
+  cmp cursor+1
+  bne both
+  cpy #1
+  beq right_side
+  jsr left_corners
+  jmp label
+both:
+  jsr left_corners
+right_side:
+  jsr right_corners
+label:
+  ldy tmp+5
+  lda card_y,y
+  sec
+  sbc #8
+  sta tmp+1
+  lda tmp+4          ; "1" or "2", then "P"
+  asl a
+  clc
+  adc #7
+  sta tmp+2
+  lda tmp+4
+  sta tmp+3
+  lda card_x,y
+  ldy tmp+4
+  beq :+
+  clc
+  adc #42
+: sta tmp
+  jsr put_sprite
+  lda #11
+  sta tmp+2
+  lda tmp
+  clc
+  adc #8
+  jsr put_sprite
+  ldy tmp+4
+  iny
+  cpy #2
+  bcc player
+  lda #$FF
+: sta OAM,x
+  inx
+  bne :-
+  rts
+left_corners:
+  lda #0
+  jsr corner_pair
+  rts
+right_corners:
+  lda #1
+  jsr corner_pair
+  rts
+corner_pair:         ; A = 0 left, 1 right
+  sta tmp
+  lda #5
+  sta tmp+2
+  ldy tmp+5
+  lda tmp
+  beq :+
+  lda #$40           ; mirrored
+: ora tmp+4          ; player palette
+  sta tmp+3
+  lda card_y,y
+  sec
+  sbc #3
+  sta tmp+1
+  jsr corner_x
+  jsr put_sprite
+  ldy tmp+5
+  lda card_y,y
+  clc
+  adc #48
+  sta tmp+1
+  lda tmp+3
+  ora #$80           ; upside down
+  sta tmp+3
+  jsr corner_x
+  jmp put_sprite
+corner_x:
+  ldy tmp+5
+  lda tmp
+  bne :+
+  lda card_x,y
+  sec
+  sbc #2
+  rts
+: lda card_x,y
+  clc
+  adc #52
+  rts
+.endproc
+
+.proc load_fight
+  jsr screen_off
+  lda #$3F
+  sta $2006
+  ldx #0
+  stx $2006
+: lda stage_pal,x    ; background colours come with the stage
+  sta $2007
+  inx
+  cpx #16
+  bne :-
+  ldx #0
+: lda sprite_pal,x
+  sta $2007
+  inx
+  cpx #16
+  bne :-
+
+  ldx #1             ; characters chosen on the selection screen
+chosen:
+  ldy cursor,x
+  lda card_char,y
+  sta f_char,x
+  tay
+.repeat 13, i
+  lda c_idle+i*2,y
+  sta f_idle+i*2,x
+.endrepeat
+  dex
+  bpl chosen
+  ldx #1             ; body colours: sprite palettes 0 and 1
+colours:
+  lda #$3F
+  sta $2006
+  lda body_at,x
+  sta $2006
+  lda f_char,x
+  asl a
+  sta tmp
+  txa
+  clc
+  adc tmp
+  sta tmp
+  asl a
+  clc
+  adc tmp            ; (character*2 + player) * 3
+  tay
+.repeat 3, i
+  lda body_pal+i,y
+  sta $2007
+.endrepeat
+  dex
+  bpl colours
+
+  lda #$20           ; both nametables
+  sta $2006
+  lda #0
+  sta $2006
+  sta ptr
+  lda #>stage_nt
+  .assert <stage_nt = 0, lderror, "stage_nt must be page aligned"
+  sta ptr+1
+  lda #BANK_LOAD
+  sta $5115
+  ldx #8
+  ldy #0
+: lda (ptr),y
+  sta $2007
+  iny
+  bne :-
+  inc ptr+1
+  dex
+  bne :-
+  lda #BANK_PLAY
+  sta $5115
+
+  lda #2             ; ExRAM as plain RAM while filling it
+  sta $5104
+  lda #$80           ; HUD rows: bank 0, palette 2
+  ldx #127
+: sta $5C00,x
+  dex
+  bpl :-
+  lda #CAM_MAX/2
+  sta cam
+  sta shown_x
+  lsr a
+  lsr a
+  lsr a
+  sta col_f
+  sta tmp+1
+  inc tmp+1          ; the window starts one column right of col_f
+  lda #32
+  sta tmp
+: lda tmp+1
+  jsr write_column
+  inc tmp+1
+  dec tmp
+  bne :-
+  lda #1             ; extended attribute mode
+  sta $5104
+  sta mode
+  lda #0
+  sta over_t
+  jsr game_init
+  jsr build_oam
+  lda m_on           ; the music carries on between rounds
+  bne :+
+  jsr music_start
+:
+  jmp screen_on
+.endproc
+
+.proc setup
+  lda #32            ; effects bank in slot 2
+  sta $5125
+  jsr sfx_init
+  jsr load_select
+  cli
+forever:
+  lda frame_done
+  beq forever
+  lda mode
+  beq menu
+  cmp #1
+  beq fight
+  jsr post_tick
+  jmp ran
+menu:
+  jsr select_tick
+  jmp ran
+fight:
+  jsr tick
+ran:
+  jsr sfx_update
+  jsr music_update
+  lda #0
+  sta frame_done
+  jmp forever
+.endproc
+
+.proc nmi
+  pha
+  txa
+  pha
+  tya
+  pha
+  lda frame_done     ; logic still running: keep last frame's picture
+  bne show
+  sta $2003
+  lda #2
+  sta $4014
+  lda mode
+  cmp #1
+  beq :+
+  inc frame_done
+  jmp show
+: lda banks
+  sta $5121
+  lda banks+1
+  sta $5123
+  lda tmp
+  pha
+  lda health
+  ldy #$42
+  jsr draw_bar
+  lda health+1
+  ldy #$54
+  jsr draw_bar
+  pla
+  sta tmp
+  lda #$20           ; round marks: tiles 4 empty, 5 won
+  sta $2006
+  lda #$4D
+  sta $2006
+  lda wins
+  cmp #1
+  lda #4
+  adc #0
+  sta $2007
+  lda wins
+  cmp #2
+  lda #4
+  adc #0
+  sta $2007
+  lda #$20
+  sta $2006
+  lda #$51
+  sta $2006
+  lda wins+1
+  cmp #2
+  lda #4
+  adc #0
+  sta $2007
+  lda wins+1
+  cmp #1
+  lda #4
+  adc #0
+  sta $2007
+  jsr scroll_columns
+  lda cam
+  sta shown_x
+  inc frame_done
+show:
+  lda #$A0
+  sta $2000
+  lda mode
+  cmp #1
+  beq :+
+  lda #0
+  sta $2005
+  sta $2005
+  lda #$1E
+  sta $2001
+  jmp done
+: lda #0             ; the HUD does not scroll
+  sta $2005
+  sta $2005
+  lda #$18           ; left 8 pixels hidden: they cover the column being swapped
+  sta $2001
+  lda #26
+  sta $5203
+  lda #$80
+  sta $5204
+done:
+  pla
+  tay
+  pla
+  tax
+  pla
+  rti
+.endproc
+
+; scanline 26, inside the black band: scroll the stage
+.proc irq
+  pha
+  lda $5204
+  lda shown_x
+  sta $2005
+  lda #0
+  sta $2005
+  pla
+  rti
+.endproc
+
+.segment "RODATA"
+.segment "LOADDATA"
+stage_nt: .incbin "build/stage_nt.bin"
+select_nt:  .incbin "build/select_nt.bin"
+select_ex:  .incbin "build/select_ex.bin"
+post_ex:    .incbin "build/post_ex.bin"
+.segment "RODATA"
+stage_ex: .incbin "build/stage_ex.bin"
+playable:   .byte 1,0,0,0, 1,0,0,0       ; cards that have a fighter
+card_char:  .byte 0,0,0,0, 1,0,0,0
+body_at:    .byte $11,$15          ; $3F11, $3F15: sprite palettes 0 and 1
+body_pal:                                 ; per character: player 1, player 2
+  .byte $0F,$1A,$37, $0F,$12,$37
+  .byte $07,$27,$30, $01,$27,$30         ; gaucho: brown or navy, skin, white
+proj_pal:   .byte 3, 2
+cursor_pal:
+  .byte $0F,$16,$28,$30, $0F,$12,$21,$30, $0F,$0F,$30,$30, $0F,$0F,$30,$30
+char_card:  .byte 0, 4                    ; selection card of each character
+char_bit:   .byte 1, 2
+sprite_pal:
+  .byte $0F,$0F,$1A,$37, $0F,$0F,$12,$37, $0F,$0F,$30,$30, $0F,$27,$30,$28
+
+.segment "VECTORS"
+  .word nmi, reset, irq

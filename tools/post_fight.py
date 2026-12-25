@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""art/post_fight.png portraits plus redrawn captions -> the four cards shown after a match.
+
+Each card is 14x24 tiles, stored unshared and in order, so only its attribute bytes go to PRG."""
+import itertools
+import numpy as np
+from pathlib import Path
+from PIL import Image, ImageDraw
+
+FIRST_BANK, COLS, ROWS = 6, 14, 24          # 4 KB tile banks 6..11
+
+FONT = {k: v.split() for k, v in {
+ "A": "01110 10001 10001 11111 10001 10001 10001", "B": "11110 10001 11110 10001 10001 10001 11110",
+ "C": "01110 10001 10000 10000 10000 10001 01110", "E": "11111 10000 10000 11110 10000 10000 11111",
+ "F": "11111 10000 10000 11110 10000 10000 10000", "G": "01110 10001 10000 10111 10001 10001 01110",
+ "H": "10001 10001 10001 11111 10001 10001 10001", "I": "11111 00100 00100 00100 00100 00100 11111",
+ "K": "10001 10010 10100 11000 10100 10010 10001", "L": "10000 10000 10000 10000 10000 10000 11111",
+ "M": "10001 11011 10101 10101 10001 10001 10001", "N": "10001 11001 10101 10101 10011 10001 10001",
+ "O": "01110 10001 10001 10001 10001 10001 01110", "P": "11110 10001 10001 11110 10000 10000 10000",
+ "R": "11110 10001 10001 11110 10100 10010 10001", "S": "01111 10000 10000 01110 00001 00001 11110",
+ "T": "11111 00100 00100 00100 00100 00100 00100", "U": "10001 10001 10001 10001 10001 10001 01110",
+ "V": "10001 10001 10001 10001 10001 01010 00100", "W": "10001 10001 10001 10101 10101 11011 10001",
+ "X": "10001 01010 00100 00100 00100 01010 10001", "Y": "10001 10001 01010 00100 00100 00100 00100",
+ "!": "00100 00100 00100 00100 00100 00000 00100", ".": "00000 00000 00000 00000 00000 00000 00100"}.items()}
+FONT["Ú"] = FONT["U"]
+
+def width(s, k):
+    return (sum(6 if c != " " else 4 for c in s) - 1) * k
+
+def text(d, y, s, k):
+    x = (COLS * 8 - width(s, k)) // 2
+    for ch in s:
+        for row, bits in enumerate(FONT.get(ch, [])):
+            for col, bit in enumerate(bits):
+                if bit == "1":
+                    d.rectangle([x + col * k, y + row * k, x + col * k + k - 1, y + row * k + k - 1], fill=(252, 252, 252))
+        if ch == "Ú":
+            d.line([x + 2 * k, y - 2 * k + 1, x + 3 * k, y - 2 * k], fill=(252, 252, 252))
+        x += (6 if ch != " " else 4) * k
+
+src = Image.open("art/post_fight.png").convert("RGB")
+# portrait interiors in the mockup: Taekwon win, lose, Gaucho win, lose
+BOXES = [(33, 354), (418, 729), (808, 1120), (1187, 1503)]
+CAPTIONS = [("TAEKWON", "WINS!", ["YOU ARE THE", "CHAMPION!"]),
+            ("TAEKWON", "LOSES...", ["BETTER LUCK", "NEXT TIME!"]),
+            ("GAUCHO", "WINS!", ["VIVA O GAÚCHO!"]),
+            ("GAUCHO", "LOSES...", ["VOLTE MAIS", "FORTE!"])]
+cards = []
+for (x0, x1), (name, verdict, lines) in zip(BOXES, CAPTIONS):
+    im = Image.new("RGB", (COLS * 8, ROWS * 8))
+    d = ImageDraw.Draw(im)
+    d.rectangle([0, 0, 111, 127], fill=(252, 252, 252))
+    face = src.crop((x0, 183, x1, 560)).resize((54, 63), Image.NEAREST).resize((108, 126), Image.NEAREST)
+    im.paste(face, (2, 1))
+    d.rectangle([0, 132, 111, 191], outline=(252, 252, 252))
+    text(d, 136, name, 2 if width(name, 2) <= 108 else 1)
+    text(d, 152, verdict, 2)
+    for i, line in enumerate(lines):
+        text(d, 172 + i * 10 if len(lines) > 1 else 176, line, 1)
+    cards.append(im)
+
+NES = {0x01:(36,24,140),0x02:(0,0,168),0x11:(0,112,236),0x12:(32,56,236),0x21:(60,188,252),
+       0x05:(168,0,16),0x16:(216,40,0),0x26:(252,116,96),0x07:(124,8,0),0x17:(200,76,12),
+       0x27:(252,152,56),0x37:(252,216,168),0x36:(252,188,176),0x18:(136,112,0),0x28:(240,188,60),
+       0x38:(252,228,160),0x0A:(0,80,0),0x1A:(0,168,0),0x2A:(76,220,72),0x00:(116,116,116),
+       0x10:(188,188,188),0x30:(252,252,252)}
+codes = list(NES)
+def dist(px, c):
+    e = px - np.array(c, float)
+    return 2 * e[..., 0]**2 + 4 * e[..., 1]**2 + 3 * e[..., 2]**2
+
+pix = np.concatenate([np.array(c, float).reshape(ROWS, 8, COLS, 8, 3).swapaxes(1, 2).reshape(-1, 64, 3) for c in cards])
+black = dist(pix, (0, 0, 0))
+err = np.stack([dist(pix, NES[c]) for c in codes])
+triples = list(itertools.combinations(range(len(codes)), 3))
+
+def best_palette(members):
+    e, k = err[:, members].reshape(len(codes), -1), black[members].ravel()
+    u, weight = np.unique(np.vstack([e, k]).T, axis=0, return_counts=True)
+    e, k, weight = u[:, :-1].T.astype(np.float32), u[:, -1].astype(np.float32), weight.astype(np.float32)
+    scores = [np.minimum(np.minimum(e[a], e[b]), np.minimum(e[c], k)) @ weight for a, b, c in triples]
+    return triples[int(np.argmin(scores))]
+
+def cost(pal):
+    return np.minimum(err[list(pal)].min(axis=0), black).sum(axis=1)
+
+def index(*c):
+    return tuple(codes.index(v) for v in c)
+
+pals = [index(0x11, 0x27, 0x1A), index(0x02, 0x07, 0x27), index(0x16, 0x37, 0x27), index(0x00, 0x11, 0x30)]
+for _ in range(8):
+    owner = np.stack([cost(p) for p in pals]).argmin(axis=0)
+    new = [best_palette(np.where(owner == k)[0]) if (owner == k).any() else pals[k] for k in range(4)]
+    if new == pals:
+        break
+    pals = new
+owner = np.stack([cost(p) for p in pals]).argmin(axis=0)
+
+chr_data, ex = bytearray(), bytearray()
+out = np.zeros((len(pix), 64, 3), np.uint8)
+for t in range(len(pix)):
+    pal = pals[owner[t]]
+    idx = np.stack([black[t]] + [err[c, t] for c in pal]).argmin(axis=0)
+    out[t] = np.array([(0, 0, 0)] + [NES[codes[c]] for c in pal], np.uint8)[idx]
+    for bit in (1, 2):
+        chr_data += bytes(sum(bool(idx[r * 8 + c] & bit) << (7 - c) for c in range(8)) for r in range(8))
+    ex.append(int(owner[t]) << 6 | FIRST_BANK + (t >> 8))
+
+size = COLS * ROWS
+assert len(pix) == 4 * size and len(chr_data) <= 24576
+Path("build/post_chr.bin").write_bytes(bytes(chr_data).ljust(24576, b"\0"))
+Path("build/post_ex.bin").write_bytes(ex)
+colours = [c for p in pals for c in [0x0F] + [codes[i] for i in p]]
+Path("build/post.inc").write_text("post_pal: .byte " + ",".join(map(str, colours)) + "\n"
+    + "post_lo: .byte " + ",".join(f"<(post_ex+{n * size})" for n in range(4)) + "\n"
+    + "post_hi: .byte " + ",".join(f">(post_ex+{n * size})" for n in range(4)) + "\n"
+    + "post_tile: .byte " + ",".join(str(n * size & 255) for n in range(4)) + "\n")
+preview = Image.new("RGB", (4 * 112 + 24, 192), (64, 64, 64))
+for n in range(4):
+    card = out[n * size:(n + 1) * size].reshape(ROWS, COLS, 8, 8, 3).swapaxes(1, 2).reshape(ROWS * 8, COLS * 8, 3)
+    preview.paste(Image.fromarray(card), (n * 120, 0))
+preview.resize((preview.width * 2, 384), Image.NEAREST).save("art/post_fight_preview.png")
+print("4 result cards")

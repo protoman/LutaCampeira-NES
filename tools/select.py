@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""art/player_select.png -> the selection screen (MMC5 extended attributes, 16 KB of tiles).
+The mockup's art pixel is 6x6, so portraits are taken at exactly 1/6."""
+import itertools
+import numpy as np
+from pathlib import Path
+from PIL import Image, ImageDraw
+
+FIRST_BANK = 12                  # 4 KB tile banks 12..15
+CARD_W, CARD_H, CARD_X, CARD_Y = 58, 62, (3, 67, 131, 195), (52, 128)
+
+# 5x7 letters for the names and hints
+FONT = {k: v.split() for k, v in {
+ "A": "01110 10001 10001 11111 10001 10001 10001", "B": "11110 10001 11110 10001 10001 10001 11110",
+ "C": "01110 10001 10000 10000 10000 10001 01110", "E": "11111 10000 10000 11110 10000 10000 11111",
+ "G": "01110 10001 10000 10111 10001 10001 01110", "H": "10001 10001 10001 11111 10001 10001 10001",
+ "I": "11111 00100 00100 00100 00100 00100 11111", "J": "00111 00010 00010 00010 00010 10010 01100",
+ "K": "10001 10010 10100 11000 10100 10010 10001", "L": "10000 10000 10000 10000 10000 10000 11111",
+ "M": "10001 11011 10101 10101 10001 10001 10001", "N": "10001 11001 10101 10101 10011 10001 10001",
+ "O": "01110 10001 10001 10001 10001 10001 01110", "S": "01111 10000 10000 01110 00001 00001 11110",
+ "T": "11111 00100 00100 00100 00100 00100 00100", "U": "10001 10001 10001 10001 10001 10001 01110",
+ "W": "10001 10001 10001 10101 10101 11011 10001", "Y": "10001 10001 01010 00100 00100 00100 00100",
+ "?": "01110 10001 00001 00010 00100 00000 00100"}.items()}
+
+def text(d, x, y, s, fill):
+    for ch in s:
+        for row, bits in enumerate(FONT.get(ch, [])):
+            for col, bit in enumerate(bits):
+                if bit == "1":
+                    d.point((x + col, y + row), fill=fill)
+        x += 6 if ch != " " else 4
+
+def width(s):
+    return sum(6 if c != " " else 4 for c in s) - 1
+
+src = Image.open("art/player_select.png").convert("RGB")
+# the mockup's own "1P" badge: the cursor is drawn by the game
+ImageDraw.Draw(src).rectangle([68, 130, 183, 197], fill=src.getpixel((300, 160)))
+screen = Image.new("RGB", (256, 240))
+d = ImageDraw.Draw(screen)
+screen.paste(src.crop((24, 18, 1492, 112)).resize((248, 24), Image.NEAREST), (4, 16))
+
+SX, SY = (74, 431, 788, 1150), (150, 538)          # card interiors in the mockup
+LOCKED = (788, 538)
+cards = [("TAEKWON", (SX[0], SY[0])), ("????", LOCKED), ("SUMO", (SX[2], SY[0])),
+         ("COWBOY", (SX[3], SY[0])), ("GAUCHO", (SX[0], SY[1])), ("NINJA", (SX[1], SY[1])),
+         ("????", LOCKED), ("????", LOCKED)]
+for i, (name, (sx, sy)) in enumerate(cards):
+    x, y = CARD_X[i % 4], CARD_Y[i // 4]
+    d.rectangle([x, y, x + CARD_W - 1, y + CARD_H - 1], fill=(188, 188, 188))
+    face = src.crop((sx, sy, sx + 324, sy + 282)).resize((54, 47), Image.NEAREST)
+    screen.paste(face, (x + 2, y + 2))
+    d.rectangle([x + 2, y + 49, x + CARD_W - 3, y + CARD_H - 3], fill=(0, 0, 0))
+    text(d, x + (CARD_W - width(name)) // 2, y + 51, name, (252, 252, 252))
+
+for x, letter, label, colour in ((64, "A", "SELECT", (216, 40, 0)), (144, "B", "BACK", (240, 188, 60))):
+    d.ellipse([x, 208, x + 12, 220], fill=colour)
+    text(d, x + 4, 211, letter, (252, 252, 252))
+    text(d, x + 18, 211, label, (252, 252, 252))
+
+NES = {0x01:(36,24,140),0x02:(0,0,168),0x11:(0,112,236),0x12:(32,56,236),0x21:(60,188,252),
+       0x05:(168,0,16),0x16:(216,40,0),0x26:(252,116,96),0x07:(124,8,0),0x17:(200,76,12),
+       0x27:(252,152,56),0x37:(252,216,168),0x36:(252,188,176),0x18:(136,112,0),0x28:(240,188,60),
+       0x38:(252,228,160),0x0A:(0,80,0),0x1A:(0,168,0),0x2A:(76,220,72),0x00:(116,116,116),
+       0x10:(188,188,188),0x30:(252,252,252)}
+codes = list(NES)
+def dist(px, c):
+    e = px - np.array(c, float)
+    return 2 * e[..., 0]**2 + 4 * e[..., 1]**2 + 3 * e[..., 2]**2
+
+pix = np.array(screen, float).reshape(30, 8, 32, 8, 3).swapaxes(1, 2).reshape(960, 64, 3)
+black = dist(pix, (0, 0, 0))                                   # 960 x 64
+err = np.stack([dist(pix, NES[c]) for c in codes])             # colours x 960 x 64
+triples = list(itertools.combinations(range(len(codes)), 3))
+
+def best_palette(members):
+    e, k = err[:, members].reshape(len(codes), -1), black[members].ravel()
+    u, weight = np.unique(np.vstack([e, k]).T, axis=0, return_counts=True)
+    e, k = u[:, :-1].T.astype(np.float32), u[:, -1].astype(np.float32)
+    weight = weight.astype(np.float32)
+    scores = [np.minimum(np.minimum(e[a], e[b]), np.minimum(e[c], k)) @ weight for a, b, c in triples]
+    return triples[int(np.argmin(scores))]
+
+def cost(pal):                                                 # per tile
+    return np.minimum(err[list(pal)].min(axis=0), black).sum(axis=1)
+
+def index(*c):
+    return tuple(codes.index(v) for v in c)
+
+# start from title, skin, green and blue-grey, then refine
+pals = [index(0x16, 0x28, 0x30), index(0x07, 0x27, 0x11), index(0x1A, 0x27, 0x11), index(0x01, 0x10, 0x30)]
+for _ in range(8):
+    costs = np.stack([cost(p) for p in pals])
+    owner = costs.argmin(axis=0)
+    new = [best_palette(np.where(owner == k)[0]) if (owner == k).any() else pals[k] for k in range(4)]
+    if new == pals:
+        break
+    pals = new
+owner = np.stack([cost(p) for p in pals]).argmin(axis=0)
+
+tiles, nt, ex = {}, bytearray(), bytearray()
+out = np.zeros((960, 64, 3), np.uint8)
+for t in range(960):
+    pal = pals[owner[t]]
+    choices = np.stack([black[t]] + [err[c, t] for c in pal])
+    idx = choices.argmin(axis=0)
+    rgb = np.array([(0, 0, 0)] + [NES[codes[c]] for c in pal], np.uint8)
+    out[t] = rgb[idx]
+    lo = bytes(sum((int(idx[r * 8 + c]) & 1) << (7 - c) for c in range(8)) for r in range(8))
+    hi = bytes(sum((int(idx[r * 8 + c]) >> 1) << (7 - c) for c in range(8)) for r in range(8))
+    n = tiles.setdefault(lo + hi, len(tiles))
+    nt.append(n & 255)
+    ex.append(int(owner[t]) << 6 | FIRST_BANK + (n >> 8))
+assert len(tiles) <= 1024, "selection screen has too many tiles"
+
+Path("build/select_chr.bin").write_bytes(b"".join(tiles).ljust(16384, b"\0"))
+Path("build/select_nt.bin").write_bytes(nt + bytes(64))
+Path("build/select_ex.bin").write_bytes(ex + bytes(64))
+colours = [c for p in pals for c in [0x0F] + [codes[i] for i in p]]
+Path("build/select.inc").write_text("select_pal: .byte " + ",".join(map(str, colours)) + "\n"
+    + "card_x: .byte " + ",".join(str(CARD_X[i % 4]) for i in range(8)) + "\n"
+    + "card_y: .byte " + ",".join(str(CARD_Y[i // 4]) for i in range(8)) + "\n")
+preview = Image.fromarray(out.reshape(30, 32, 8, 8, 3).swapaxes(1, 2).reshape(240, 256, 3))
+preview.resize((768, 720), Image.NEAREST).save("art/player_select_preview.png")
+print(f"{len(tiles)} selection screen tiles")
