@@ -22,7 +22,7 @@ build/data.inc build/meta.inc build/sprites.bin &: data/fighters/fighter.json ar
 	python3 tools/build_assets.py
 STAGES = korea gaucho cosplayer capoeira indigena trucker spy fighter
 STAGE_OUT = build/stages.inc $(foreach s,$(STAGES),build/stage_$s_chr.bin build/stage_$s_nt.bin build/stage_$s_ex.bin)
-$(STAGE_OUT) &: art/concept_korean_fighter.png art/gaucho.png $(wildcard art/backgrounds/*.webp) tools/stage.py
+$(STAGE_OUT) &: art/concept_korean_fighter.png art/gaucho.png $(wildcard art/backgrounds/*.webp) $(wildcard art/redraw/*.png) tools/stage.py
 	python3 tools/stage.py
 build/select.inc build/select_chr.bin build/select_nt.bin build/select_ex.bin &: art/player_select.png art/portraits/gaucho.png tools/select.py
 	python3 tools/select.py
