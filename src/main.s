@@ -55,6 +55,9 @@ stage_bank: .res 1
 col_lop:    .res 2       ; this stage's column address tables
 col_hip:    .res 2
 bar_full:   .res 1       ; HUD tile of the health bar's yellow
+split_on:   .res 1       ; this stage recolours set 3 below the bars
+art_col:    .res 3       ; set 3 below the bars
+hud_col:    .res 3       ; set 3 for the bars
 m_kind:     .res 1
 cpu_ptr:    .res 2       ; computer opponent: place in its input script
 cpu_t:      .res 1
@@ -2778,6 +2781,14 @@ next:
   sta stage_bank
   lda stage_bars,y
   sta bar_full
+  lda stage_split,y
+  sta split_on
+.repeat 3, i
+  lda .ident(.sprintf("art_col%d", i)),y
+  sta art_col+i
+  lda .ident(.sprintf("hud_col%d", i)),y
+  sta hud_col+i
+.endrepeat
   lda stage_song,y
   sta m_kind
   tya
@@ -3031,6 +3042,22 @@ show:
   lda #$1E
   sta $2001
   jmp done
+: lda split_on       ; give the bars their colours back
+  beq :+
+  bit $2002
+  lda #$3F
+  sta $2006
+  lda #$09
+  sta $2006
+  lda hud_col
+  sta $2007
+  lda hud_col+1
+  sta $2007
+  lda hud_col+2
+  sta $2007
+  lda #0
+  sta $2006
+  sta $2006
 : lda #0             ; the HUD does not scroll
   sta $2005
   sta $2005
@@ -3049,14 +3076,67 @@ done:
   rti
 .endproc
 
+SPLIT_WAIT = 10
+SPLIT_REST = 30
+SPLIT_LINE = 29
 ; scanline 26, inside the black band: scroll the stage
 .proc irq
   pha
   lda $5204
+  lda split_on
+  bne recolour
   lda shown_x
   sta $2005
   lda #0
   sta $2005
+  pla
+  rti
+
+; Palette memory can only be written with rendering off. All of this happens over black lines:
+; the colours are written between two of them, then the picture restarts at line SPLIT_LINE.
+recolour:
+  txa
+  pha
+  tya
+  pha
+  ldx #SPLIT_WAIT    ; to the gap at the end of the line
+: dex
+  bne :-
+  stx $2001
+  stx $5204          ; rendering restarts the MMC5 line count: no second interrupt
+  bit $2002
+  lda #$3F
+  sta $2006
+  ldx art_col+1
+  ldy art_col+2
+  lda #$09
+  sta $2006
+  lda art_col
+  sta $2007
+  stx $2007
+  sty $2007
+  lda #0
+  sta $2006          ; off the palette at once, or its colour would show
+  sta $2006
+  ldx #SPLIT_REST
+: dex
+  bne :-
+  sta $2006          ; full scroll: line SPLIT_LINE, column shown_x
+  lda #SPLIT_LINE
+  sta $2005
+  lda shown_x
+  sta $2005
+  lsr a
+  lsr a
+  lsr a
+  ora #(SPLIT_LINE & $F8) << 2
+  sta $2006
+  lda #$18
+  sta $2001
+  pla
+  tay
+  pla
+  tax
   pla
   rti
 .endproc

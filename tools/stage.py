@@ -4,7 +4,7 @@ Writes build/stage_<name>_{chr,nt,ex}.bin, build/stages.inc and art/<name>_stage
 import collections, itertools
 from pathlib import Path
 import numpy as np
-from scipy.ndimage import grey_closing, uniform_filter
+from scipy.ndimage import grey_closing, label, uniform_filter
 from PIL import Image, ImageDraw, ImageEnhance
 
 NES = {0x0F:(0,0,0),0x02:(16,24,160),0x12:(48,104,248),0x30:(248,248,248),0x07:(96,40,0),
@@ -79,7 +79,7 @@ def avenue(name):
 # more of the NES colours, for the palettes picked automatically
 EXTRA = {0x01:(36,24,140),0x21:(60,188,252),0x05:(168,0,16),0x26:(252,116,96),0x36:(252,188,176),
          0x18:(136,112,0),0x38:(252,228,160),0x0A:(0,80,0),0x08:(80,48,0),0x1C:(0,128,136),
-         0x2C:(0,232,216),0x31:(168,228,252),0x25:(252,116,180),0x35:(252,196,216),0x3A:(184,252,184)}
+         0x0C:(0,64,88),0x2C:(0,232,216),0x31:(168,228,252),0x25:(252,116,180),0x35:(252,196,216),0x3A:(184,252,184)}
 NES.update(EXTRA)
 
 # NES above is the table the art is matched against when converting. SEEN is what FCEUX
@@ -137,9 +137,77 @@ def choose_palettes(full):
     return out
 
 # the city's palettes were picked by hand: automatic ones turn its road orange
-BY_HAND = {"fighter": [[0x0F,0x12,0x21,0x30],[0x0F,0x07,0x1A,0x2A],[0x0F,0x07,0x16,0x28],[0x0F,0x00,0x10,0x37]],
+BY_HAND = {"fighter": [[0x0F,0x12,0x21,0x30],[0x0F,0x08,0x1A,0x2A],[0x0F,0x08,0x16,0x28],[0x0F,0x00,0x10,0x37]],
            # spy: palette 1 is for the people, so that their clothes stay apart from their skin
            "spy": [[0x0F,0x00,0x10,0x30],[0x0F,0x00,0x27,0x1C],[0x0F,0x07,0x16,0x28],[0x0F,0x07,0x00,0x1C]]}
+
+def road(tx, ty, idx):
+    """The city's road, drawn by rule instead of converted: tan only in the lane lines, a
+    light-grey and grey checker above, plain grey in the middle and a black and grey checker
+    below. Colour set 4 is used:
+    0 black, 1 grey, 2 light grey, 3 tan."""
+    idx = list(idx)
+    for i in range(64):
+        x, y = tx * 8 + i % 8, ty * 8 + i // 8
+        if y < 196:                               # the kerb stays as converted
+            continue
+        if 211 <= y <= 215 and (89 <= x <= 155 or 245 <= x <= 311):
+            idx[i] = 3 if 212 <= y <= 214 and x not in (89, 155, 245, 311) else 0
+        else:
+            # of the 36 lines on screen (196-231): 30% checker, 40% plain grey, 30% checker
+            other = 2 if y < 207 else 0 if y >= 221 else 1
+            idx[i] = other if (x + y) & 1 else 1
+            if y >= 232:                          # never shown: NTSC screens stop at line 231
+                idx[i] = 0
+    return idx
+
+def clean_sky(art):
+    """Redraw the city's sky by rule: dark blue above, light blue below and an even checker of
+    the two between. Colour set 1 is used: 1 dark blue, 2 light blue. Clouds are fenced off by
+    their black outlines, so only blue that is one with the open sky is touched."""
+    blue = np.zeros((240, WIDTH), bool)
+    for (tx, ty), (k, idx) in art.items():
+        if k == 0:
+            blue[ty*8:ty*8+8, tx*8:tx*8+8] = np.isin(np.array(idx).reshape(8, 8), (1, 2))
+    black = np.zeros((240, WIDTH), bool)    # specks of black in the band go too
+    for (tx, ty), (k, idx) in art.items():
+        if k == 0:
+            black[ty*8:ty*8+8, tx*8:tx*8+8] = np.array(idx).reshape(8, 8) == 0
+    dots, _ = label(black, np.ones((3, 3)))
+    specks = black & (np.bincount(dots.ravel())[dots] <= 12)
+    specks[:72] = specks[104:] = False
+    blue |= specks
+    parts, _ = label(blue)
+    sizes = np.bincount(parts.ravel())
+    sky = blue & (np.isin(parts, parts[32]) | (sizes[parts] > 400))
+    for (tx, ty), (k, idx) in art.items():
+        if k == 0:
+            idx = list(idx)
+            for i in range(64):
+                x, y = tx * 8 + i % 8, ty * 8 + i // 8
+                if sky[y, x]:
+                    idx[i] = 1 if y < 80 else 2 if y >= 96 or (x + y) & 1 else 1
+            art[tx, ty] = (k, tuple(idx))
+
+def mend_clouds(art, full):
+    """Two clouds have squares that were given a set with no blue, and came out tan and grey.
+    Redraw those in colour set 1: light blue inside the cloud, the sky around it, and the same
+    black edge as the rest of the cloud."""
+    r = np.array(full)[..., 0].astype(int)
+    cloud = r >= 70                              # the sky itself has next to no red
+    for (tx, ty), (k, idx) in art.items():
+        if k == 0 or not (5 <= ty <= 9 and (16 <= tx <= 22 or 43 <= tx <= 49)):
+            continue
+        new = []
+        for i in range(64):
+            x, y = tx * 8 + i % 8, ty * 8 + i // 8
+            if cloud[y, x]:
+                new.append(2)
+            elif cloud[y - 2:y, x].any() or cloud[y + 1, x]:
+                new.append(0)
+            else:
+                new.append(1 if y < 80 or y < 96 and not (x + y) & 1 else 2)
+        art[tx, ty] = (0, tuple(new))
 
 def drawn(name):
     full = avenue(name)
@@ -148,6 +216,10 @@ def drawn(name):
 STAGES = (("korea", korea), ("gaucho", gaucho)) + tuple(      # in the order of the fighters
     (n, lambda n=n: drawn(n)) for n in ("cosplayer", "capoeira", "indigena", "trucker", "spy", "fighter"))
 WIDTH = 400
+# Colour set 3 belongs to the bars. On these stages the game rewrites it in the black strip under
+# them, so the scenery below gets three colours of its own.
+BELOW = {"fighter": [0x0F, 0x0C, 0x00, 0x10]}
+CITY_TRUNKS = (5, 12, 18, 19, 34, 35, 41, 42, 48, 49)    # squares below the tree crowns
 LIMIT = 1024                        # tiles per stage: four 4 KB banks
 
 def dist(a, b): return 2*(a[0]-b[0])**2 + 4*(a[1]-b[1])**2 + 3*(a[2]-b[2])**2
@@ -229,7 +301,8 @@ def wrong_squares(full, pals):
 PAINT_SETS = {"cosplayer": [[0x0F,0x21,0x30,0x35], [0x0F,0x21,0x1A,0x0A], [0x0F,0x17,0x16,0x28], [0x0F,0x00,0x10,0x37]],
               "indigena": [[0x0F,0x21,0x31,0x30], [0x0F,0x21,0x1A,0x0A], [0x0F,0x07,0x16,0x28], [0x0F,0x07,0x17,0x27]],
               "trucker": [[0x0F,0x21,0x31,0x30], [0x0F,0x00,0x10,0x30], [0x0F,0x17,0x16,0x28], [0x0F,0x07,0x00,0x27]],
-              "capoeira": [[0x0F,0x21,0x31,0x37], [0x0F,0x21,0x2A,0x0A], [0x0F,0x07,0x16,0x28], [0x0F,0x17,0x27,0x37]]}
+              "capoeira": [[0x0F,0x21,0x31,0x37], [0x0F,0x21,0x2A,0x0A], [0x0F,0x08,0x16,0x28], [0x0F,0x17,0x27,0x37]],
+              "fighter": BY_HAND["fighter"]}
 
 def repainted(path, pals):
     """A hand-repainted stage (400x240, or a whole multiple): keep the old palettes unless
@@ -283,6 +356,7 @@ OLD_LOOK = ("korea", "gaucho", "cosplayer", "capoeira", "indigena", "trucker", "
 TABLE = dict(NES)
 
 data, pals, bars = [], [], []
+splits, above, below = [], [], []
 edited = set()
 for number, (name, draw) in enumerate(STAGES):
     NES.update(TABLE if name in OLD_LOOK else SEEN)    # new art is converted by screen colours
@@ -292,8 +366,11 @@ for number, (name, draw) in enumerate(STAGES):
         full, PALS = repainted(mine, PALS)
     PALS = PAINT_SETS.get(name, PALS)    # the same before and after you paint
     assert full.width == WIDTH
-    BAR_FULL = PALS[2].index(0x28)       # which colour of palette 2 is the health bar's yellow
-    assert PALS[2][2] == 0x16            # lost health is drawn with colour 2: red
+    HUD = PALS[2]
+    if name in BELOW:
+        PALS = PALS[:2] + [BELOW[name]] + PALS[3:]
+    BAR_FULL = HUD.index(0x28)           # which colour of palette 2 is the health bar's yellow
+    assert HUD[2] == 0x16                # lost health is drawn with colour 2: red
     base = number * 4                    # first 4 KB tile bank of this stage
     art = {}                             # (column, row) -> (palette, colour numbers)
     lum = np.array(full.convert("L"), float)
@@ -312,15 +389,21 @@ for number, (name, draw) in enumerate(STAGES):
             if name == "spy" and 17 <= ty <= 23 and sum(
                     (r > 150 and r > g * 1.15 and g > b) or (g > r * 2 and b > r * 2) for r, g, b in px) >= 3:
                 allowed = [1]
+            if name in BELOW and sum(b > 150 and b > r * 1.5 for r, g, b in px) >= 4:
+                allowed = [k for k in allowed if k != 2]    # no grey boxes in the sky
             if mine.exists():              # you painted it: no corrections of mine
                 allowed = range(len(PALS))
             for k in allowed:
                 p = PALS[k]
                 # the bar's yellow is kept off the scenery, which it would recolour
-                usable = [i for i in range(4) if not (k == 2 and i == BAR_FULL)]
+                usable = [i for i in range(4) if not (k == 2 and i == BAR_FULL and name not in BELOW)]
                 if keep_detail and sum(g > r * 1.1 and g > b * 1.2 for r, g, b in px) < 6:
                     usable = [i for i in usable if not (              # no green where the art has none
                         NES[p[i]][1] > NES[p[i]][0] * 1.3 and NES[p[i]][1] > NES[p[i]][2] * 1.3)]
+                if name == "fighter" and not mine.exists():    # no red in the city, brown only on trees
+                    tree = ty < 19 and (sum(g > r * 1.1 and g > b * 1.2 for r, g, b in px) >= 6
+                                        or ty == 18 and tx in CITY_TRUNKS)    # people come first
+                    usable = [i for i in usable if (k == 2 or p[i] != 0x16) and (tree or p[i] != 0x08)]
                 if keep_detail:
                     cell = np.s_[ty*8:ty*8+8, tx*8:tx*8+8]
                     err, idx = fit(np.array(px, float), (lum - around)[cell].ravel(), lines[cell].ravel(), p, usable,
@@ -331,7 +414,13 @@ for number, (name, draw) in enumerate(STAGES):
                     err = sum(dist(c, table[p[i]]) for c, i in zip(px, idx))
                 if best is None or err < best[0]:
                     best = (err, k, idx)
+            if name == "fighter" and not mine.exists() and ty >= 24:
+                best = (best[0], best[1], road(tx, ty, best[2]))
             art[tx, ty] = (best[1], tuple(best[2]))
+
+    if name == "fighter" and not mine.exists():
+        clean_sky(art)
+        mend_clouds(art, full)
 
     count = collections.Counter(idx for _, idx in art.values())
     wanted = hud_tiles + [t for t, _ in count.most_common() if t not in hud_tiles]
@@ -380,7 +469,10 @@ for number, (name, draw) in enumerate(STAGES):
              f"stage{number}_ex: .incbin \"build/stage_{name}_ex.bin\"",
              f"stage{number}_lo: .byte " + ",".join(f"<(stage{number}_ex+{c*26})" for c in range(cols)),
              f"stage{number}_hi: .byte " + ",".join(f">(stage{number}_ex+{c*26})" for c in range(cols))]
-    pals.append(",".join(str(c) for p in PALS for c in p))
+    pals.append(",".join(str(c) for p in PALS[:2] + [HUD] + PALS[3:] for c in p))
+    splits.append(int(name in BELOW))
+    above.append(HUD[1:])
+    below.append(PALS[2][1:])
     bars.append(str(BAR_FULL))
     # an export you have painted on is never overwritten
     last, sheet = Path(f"art/{name}_stage_preview.png"), Path(f"art/redraw/export/{name}.png")
@@ -409,6 +501,9 @@ Path("build/stages.inc").write_text(
     + "stage_banks: .byte " + ",".join(str(0x88 + i // 4 * 2) for i in n) + "\n"
     + "stage_pals: .byte " + ",".join(pals) + "\n"
     + "stage_bars: .byte " + ",".join(bars) + "\n"
+    + "stage_split: .byte " + ",".join(map(str, splits)) + "\n"
+    + "".join(f"{label}{c}: .byte " + ",".join(str(t[c]) for t in table) + "\n"
+              for label, table in (("hud_col", above), ("art_col", below)) for c in range(3))
     + "stage_nth: .byte " + ",".join(f">stage{i}_nt" for i in n) + "\n"
     + "stage_lol: .byte " + ",".join(f"<stage{i}_lo" for i in n) + "\n"
     + "stage_loh: .byte " + ",".join(f">stage{i}_lo" for i in n) + "\n"
@@ -429,6 +524,8 @@ def swatches(path, rows):
     im.save(path)
 for (name, _), p in zip(STAGES, pals):
     p = [int(c) for c in p.split(",")]
+    if name in BELOW:
+        p[8:12] = BELOW[name]
     if name not in edited:
         Image.open(f"art/{name}_stage_preview.png").save(out / f"{name}.png")
     swatches(out / f"{name}_colours.png", [(f"set {i + 1}", p[i * 4:i * 4 + 4]) for i in range(4)])
