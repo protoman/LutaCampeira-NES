@@ -3,7 +3,7 @@
 import json, sys
 from pathlib import Path
 
-MOTIONS = {None, "qcf", "qcb", "dp", "charge_b_f", "charge_d_u"}
+MOTIONS = {None, "qcf", "qcb", "dp", "charge_b_f", "charge_d_u", "mash"}
 
 def check(f):
     errors = []

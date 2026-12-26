@@ -1,29 +1,44 @@
 ROM = build/fighter.nes
 $(shell mkdir -p build)
-STAGE ?= korea
 all: $(ROM)
-build/stage.name: FORCE
-	@echo $(STAGE) | cmp -s - $@ || echo $(STAGE) > $@
-FORCE:
 art/poses/00.png: art/poses_001.png art/poses_002.png art/poses_003.png tools/cut_poses.py
 	python3 tools/cut_poses.py
+art/poses/190.png art/poses/290.png art/poses/345.png &: art/sprites/extra_taekwon.png art/sprites/extra_rodrigo.png art/sprites/extra_cosplayer.png tools/cut_extra.py art/poses/00.png art/poses/200.png art/poses/300.png
+	python3 tools/cut_extra.py
 art/poses/200.png: art/gaucho_sprites.png art/gaucho_sprites_002.png tools/cut_gaucho.py art/poses/00.png
 	python3 tools/cut_gaucho.py
-build/data.inc build/sprites.bin &: data/fighters/kwon.json data/fighters/gaucho.json art/poses/200.png tools/build_assets.py tools/check.py art/poses/00.png
+art/poses/300.png: art/sprites/cosplayer.png art/sprites/cosplayer_002.png tools/cut_cosplayer.py art/poses/00.png
+	python3 tools/cut_cosplayer.py
+art/poses/400.png: art/sprites/capoeira.png art/sprites/capoeira_002.png tools/cut_fighter.py
+	python3 tools/cut_fighter.py capoeira
+art/poses/500.png: art/sprites/indigena.png art/sprites/indigena_002.png tools/cut_fighter.py
+	python3 tools/cut_fighter.py indigena
+art/poses/600.png: art/sprites/trucker.png art/sprites/trucker_002.png tools/cut_fighter.py
+	python3 tools/cut_fighter.py trucker
+art/poses/700.png: art/sprites/spy.png art/sprites/spy_002.png tools/cut_fighter.py
+	python3 tools/cut_fighter.py spy
+build/data.inc build/meta.inc build/sprites.bin &: data/fighters/fighter.json art/poses/800.png art/poses/190.png art/poses/290.png art/poses/345.png data/fighters/trucker.json data/fighters/spy.json art/poses/600.png art/poses/700.png data/fighters/kwon.json data/fighters/gaucho.json data/fighters/cosplayer.json data/fighters/capoeira.json data/fighters/indigena.json art/poses/200.png art/poses/300.png art/poses/400.png art/poses/500.png tools/build_assets.py tools/check.py art/poses/00.png
 	python3 tools/check.py
 	python3 tools/build_assets.py
-build/stage.inc build/stage_chr.bin build/stage_nt.bin build/stage_ex.bin &: art/concept_korean_fighter.png art/gaucho.png tools/stage.py build/stage.name
-	python3 tools/stage.py $(STAGE)
-build/select.inc build/select_chr.bin build/select_nt.bin build/select_ex.bin &: art/player_select.png tools/select.py
+STAGES = korea gaucho cosplayer capoeira indigena trucker spy fighter
+STAGE_OUT = build/stages.inc $(foreach s,$(STAGES),build/stage_$s_chr.bin build/stage_$s_nt.bin build/stage_$s_ex.bin)
+$(STAGE_OUT) &: art/concept_korean_fighter.png art/gaucho.png $(wildcard art/backgrounds/*.webp) tools/stage.py
+	python3 tools/stage.py
+build/select.inc build/select_chr.bin build/select_nt.bin build/select_ex.bin &: art/player_select.png art/portraits/gaucho.png tools/select.py
 	python3 tools/select.py
+build/title.inc build/title_chr.bin build/title_nt.bin build/title_ex.bin &: art/start_screen.webp tools/title.py
+	python3 tools/title.py
+$(ROM): build/title.inc build/title_chr.bin build/title_nt.bin build/title_ex.bin
 $(ROM): build/select.inc build/select_chr.bin build/select_nt.bin build/select_ex.bin
-build/music.inc: tools/midi_music.py tools/ftm_music.py $(wildcard art/music/milonga-para-as-missoes.mid) art/music/Free_NES_Music_Pack/Famitracker\ Files/nes_07-simple.ftm build/stage.name
-	python3 tools/midi_music.py $(STAGE)
-$(ROM): build/music.inc src/player.inc
-build/post.inc build/post_chr.bin build/post_ex.bin &: art/post_fight.png tools/post_fight.py
+build/music.inc: tools/midi_music.py tools/ftm_music.py $(wildcard art/music/milonga-para-as-missoes.mid) art/music/Free_NES_Music_Pack/Famitracker\ Files/nes_07-simple.ftm
+	python3 tools/midi_music.py
+$(ROM): build/music.inc src/player.inc src/cpu.inc
+art/poses/800.png: art/sprites/fighter.png tools/cut_fighter.py
+	python3 tools/cut_fighter.py fighter
+build/post.inc build/post_chr.bin build/post_ex.bin &: art/post_fight.png art/sprites/win_loose_poses.png art/wine_loose_trucker_spy.png tools/post_fight.py
 	python3 tools/post_fight.py
 $(ROM): build/post.inc build/post_chr.bin build/post_ex.bin
-$(ROM): src/main.s src/sfx.inc src/mmc5.cfg build/data.inc build/sprites.bin build/stage.inc build/stage_chr.bin build/stage_nt.bin build/stage_ex.bin
+$(ROM): build/meta.inc src/main.s src/sfx.inc src/mmc5.cfg build/data.inc build/sprites.bin $(STAGE_OUT)
 	ca65 -g -I . -o build/main.o src/main.s
 	ld65 -C src/mmc5.cfg -Ln build/labels.txt -o $@ build/main.o
 run: $(ROM)

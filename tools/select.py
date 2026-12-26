@@ -6,7 +6,7 @@ import numpy as np
 from pathlib import Path
 from PIL import Image, ImageDraw
 
-FIRST_BANK = 12                  # 4 KB tile banks 12..15
+FIRST_BANK = 53                  # 4 KB tile banks 53..56
 CARD_W, CARD_H, CARD_X, CARD_Y = 58, 62, (3, 67, 131, 195), (52, 128)
 
 # 5x7 letters for the names and hints
@@ -43,13 +43,18 @@ d = ImageDraw.Draw(screen)
 screen.paste(src.crop((24, 18, 1492, 112)).resize((248, 24), Image.NEAREST), (4, 16))
 
 SX, SY = (74, 431, 788, 1150), (150, 538)          # card interiors in the mockup
-cards = [("TAEKWON", (SX[0], SY[0])), ("FIGHTER", (SX[1], SY[0])), ("SUMO", (SX[2], SY[0])),
-         ("COSPLAYER", (SX[3], SY[0])), ("GAUCHO", (SX[0], SY[1])), ("NINJA", (SX[1], SY[1])),
-         ("CAPOEIRA", (SX[2], SY[1])), ("INDIGENA", (SX[3], SY[1]))]
+cards = [("TAEKWON", (SX[0], SY[0])), ("FIGHTER", (SX[1], SY[0])), ("TRUCKER", (SX[2], SY[0])),
+         ("COSPLAYER", (SX[3], SY[0])), ("RODRIGO", (SX[0], SY[1])), ("HUANG", (SX[1], SY[1])),
+         ("CAPOEIRA", (SX[2], SY[1])), ("POTIRA", (SX[3], SY[1]))]
 for i, (name, (sx, sy)) in enumerate(cards):
     x, y = CARD_X[i % 4], CARD_Y[i // 4]
     d.rectangle([x, y, x + CARD_W - 1, y + CARD_H - 1], fill=(188, 188, 188))
-    face = src.crop((sx, sy, sx + 324, sy + 282)).resize((54, 47), Image.NEAREST)
+    face = src.crop((sx, sy, sx + 324, sy + 282))
+    if name == "HUANG":         # in the mockup she is where Rodrigo sits in the game
+        face = src.crop((SX[0], SY[1], SX[0] + 324, SY[1] + 282))
+    if name == "RODRIGO":       # the new mockup has no card for the gaucho: keep the earlier portrait
+        face = Image.open("art/portraits/gaucho.png").convert("RGB")
+    face = face.resize((54, 47), Image.NEAREST)
     screen.paste(face, (x + 2, y + 2))
     d.rectangle([x + 2, y + 49, x + CARD_W - 3, y + CARD_H - 3], fill=(0, 0, 0))
     text(d, x + (CARD_W - width(name)) // 2, y + 51, name, (252, 252, 252))

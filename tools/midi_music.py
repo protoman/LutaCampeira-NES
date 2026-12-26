@@ -129,12 +129,10 @@ def pack(runs):
 def periods(divider):
     return [min(2047, round(1789773 / (divider * 440 * 2 ** ((m - 69) / 12))) - 1) for m in range(24, 97)]
 
-def main(stage):
-    out, stream = [], stage == "korea"
-    if stream:
-        import ftm_music
-        out = ftm_music.convert()
-    have = stage in SONG and Path(SONG[stage]).exists()
+def main():
+    import ftm_music
+    out, stage = ftm_music.convert(), "gaucho"
+    have = Path(SONG[stage]).exists()
     if have:
         notes, tempos, div = parse(SONG[stage])
         notes = to_frames(notes, tempos, div)
@@ -157,6 +155,6 @@ def main(stage):
             table = periods(divider)
             out.append(f"{label}_lo: .byte " + ",".join(str(v & 255) for v in table))
             out.append(f"{label}_hi: .byte " + ",".join(str(v >> 8) for v in table))
-    Path("build/music.inc").write_text(f"HAS_MUSIC = {int(stream or have)}\nSONG_STREAM = {int(stream)}\n.if HAS_MUSIC\n" + "\n".join(out) + "\n.endif\n")
+    Path("build/music.inc").write_text(f"HAS_NOTES = {int(have)}\n" + "\n".join(out) + "\n")
 
-main(sys.argv[1] if len(sys.argv) > 1 else "korea")
+main()

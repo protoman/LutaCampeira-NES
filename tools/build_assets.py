@@ -4,18 +4,20 @@ import json
 from pathlib import Path
 from PIL import Image, ImageDraw
 
-FIGHTERS = [json.loads(Path(f"data/fighters/{n}.json").read_text()) for n in ("kwon", "gaucho")]
+FIGHTERS = [json.loads(Path(f"data/fighters/{n}.json").read_text()) for n in ("kwon", "gaucho", "cosplayer", "capoeira", "indigena", "trucker", "spy", "fighter")]
 BANK_SIZE = 64                  # 8x16 sprites in one 2 KB bank
-FIRST_BANK = 32                 # sprite banks start after 64 KB of stage tiles
+FIRST_BANK = 128                # sprite banks start after 256 KB of background tiles
+SPRITE_BYTES = 131072
 VALUE = {(0, 0, 0): 1, (0, 152, 0): 2, (248, 184, 120): 3, (248, 248, 248): 4,
-         (128, 16, 0): 2, (252, 216, 168): 3}
+         (128, 16, 0): 2, (252, 216, 168): 3,
+         (252, 168, 100): 2, (240, 240, 240): 3, (216, 40, 0): 4, (0, 168, 0): 5, (188, 188, 188): 6}   # the cut fighters'
 
 # the gaucho's three colours: dark (outline, hat, boots, trousers), skin, white shirt
 GAUCHO = {1: 1, 2: 1, 3: 2, 4: 3}
 
 def load(pose):
     im = Image.open(f"art/poses/{pose:02d}.png").convert("RGBA")
-    remap = GAUCHO if pose >= 200 else {v: v for v in VALUE.values()}
+    remap = GAUCHO if 200 <= pose < 300 else {v: v for v in VALUE.values()}
     return {(x, y): remap[VALUE[p[:3]]] for y in range(im.height) for x in range(im.width)
             for p in [im.getpixel((x, y))] if p[3]
             }, im.size
@@ -43,23 +45,48 @@ def tile(px, x0, y0, want):
         out += bytes(lo + hi)
     return bytes(out)
 
-BODY, WHITE = {1: 1, 2: 2, 3: 3}, {4: 3}
+BODY, WHITE = {1: 1, 2: 2, 3: 3}, {4: 3, 6: 2}
 
-def cut(px, h, origin):
+def cut_dyed(px, h, origin):
+    """Two garment colours: each 8x16 sprite takes the body or the trouser palette."""
+    best = None
+    crown = min(y for _, y in px) + 10           # green up here is the headband: it counts for more
+    for shift in range(16):                  # slide the rows to where the two mix least
+        parts, wrong = [], 0
+        for y0 in range(h - 16 * ((h + 15) // 16) - shift, h, 16):
+            xs = [x for (x, y) in px if y0 <= y < y0 + 16]
+            if not xs:
+                continue
+            for x in range(min(xs), max(xs) + 1, 8):
+                cell = [px.get((x + i, y0 + j)) for i in range(8) for j in range(16)]
+                white, green = cell.count(3), cell.count(5)
+                green += 7 * sum(px.get((x + i, y)) == 5 for i in range(8)
+                                 for y in range(y0, min(y0 + 16, crown)))
+                t = tile(px, x, y0, {1: 1, 2: 2, 3: 3, 5: 3})
+                if any(t):
+                    parts.append((x - origin, y0 - h, t, int(green > white)))
+                    wrong += min(white, green)
+        score = wrong + len(parts)
+        if best is None or score < best[0]:
+            best = score, parts
+    return best[1]
+
+def cut(px, h, origin, under=False):
     """Sprites for one pose. Each row and the headband start at their own left edge."""
     parts = []
-    white = [(x, y) for (x, y), v in px.items() if v == 4]
+    white = [(x, y) for (x, y), v in px.items() if v in (4, 6)]
     if white:
         x0, y0 = min(x for x, _ in white), min(y for _, y in white)
         for x in range(x0, max(x for x, _ in white) + 1, 8):
             parts.append((x - origin, y0 - h, tile(px, x, y0, WHITE), 1))
     top = h - 16 * ((h + 15) // 16)          # rows are aligned to the feet
+    body = {1: 1, 2: 2, 3: 3, 4: 1, 6: 3} if under else BODY
     for y0 in range(top, h, 16):
-        xs = [x for (x, y), v in px.items() if v != 4 and y0 <= y < y0 + 16]
+        xs = [x for (x, y), v in px.items() if (v not in (4, 6) or under) and y0 <= y < y0 + 16]
         if not xs:
             continue
         for x in range(min(xs), max(xs) + 1, 8):
-            t = tile(px, x, y0, BODY)
+            t = tile(px, x, y0, body)
             if any(t):
                 parts.append((x - origin, y0 - h, t, 0))
     return parts
@@ -106,16 +133,24 @@ def bolas(turn):
 for turn in (0, 1):
     bpx = bolas(turn)
     banks[0] += [tile(bpx, 0, 0, BODY), tile(bpx, 8, 0, BODY)]
+CUT = {n: json.loads(Path(f"art/poses/{n}.json").read_text()) for n in ("cosplayer", "capoeira", "indigena", "trucker", "spy", "fighter")}
+for orb in [o for c in CUT.values() for o in c["orbs"]]:
+    opx = {(x, y): orb[y][x] for x in range(16) for y in range(16)}
+    banks[0] += [tile(opx, 0, 0, BODY), tile(opx, 8, 0, BODY)]
 
-moves, info, special, chars = [], [], [], []
-MOTIONS = [None, "qcf", "qcb", "dp", "charge_b_f", "charge_d_u"]
+moves, infos, special, chars = [], [], [], []
+MOTIONS = [None, "qcf", "qcb", "dp", "charge_b_f", "charge_d_u", "mash"]
 STANCES = ["stand", "crouch", "jump"]
 SPECIAL_SIZE = len(STANCES) * 2 * len(MOTIONS) * 2
 walk_f, walk_b, idle_c = [], [], []
 for c, F in enumerate(FIGHTERS):
-    anchors = json.loads(Path("art/poses/gaucho_anchors.json").read_text()) if F["id"] == "gaucho" else None
-    first = len(info)
+    anchors = None
+    if F["id"] == "gaucho":
+        anchors = json.loads(Path("art/poses/gaucho_anchors.json").read_text())
+    elif F["id"] in CUT:
+        anchors = CUT[F["id"]]["anchors"]
     names = list(F["frames"])
+    index, info = [], []
     # poses are anchored by the head (or hat), using idle's head-to-feet offset
     idle_pose = F["frames"]["idle"]["pose"]
     idle_px, (_, idle_h) = load(idle_pose)
@@ -124,7 +159,12 @@ for c, F in enumerate(FIGHTERS):
     for name in names:
         fr = F["frames"][name]
         px, (w, h) = load(fr["pose"])
-        if anchors:
+        if fr.get("feet"):            # breathing and victory: the feet stay put
+            low = [x for (x, y) in px if y >= h - 3]
+            origin = round((min(low) + max(low)) / 2)
+        elif fr.get("center"):          # lying and victory poses: no head to go by
+            origin = w // 2
+        elif anchors:
             origin = round(anchors[str(fr["pose"])] + mid_feet - anchors[str(idle_pose)])
         elif fr.get("anchor") == "band":
             origin = round(band_x(px) + mid_feet - band_x(idle_px))
@@ -132,7 +172,10 @@ for c, F in enumerate(FIGHTERS):
             origin = round(head_x(px) + mid_feet - head_x(idle_px))
         if fr.get("flip"):
             px = {(2 * origin - 1 - x, y): v for (x, y), v in px.items()}
-        parts = cut(px, h, origin)
+        if F["id"] == "capoeira":
+            parts = cut_dyed(px, h, origin)
+        else:
+            parts = cut(px, h, origin, under=fr["pose"] >= 300)
         if len(banks) == 1 or len(set(banks[-1]) | {p[2] for p in parts}) > BANK_SIZE:
             banks.append([])
         bank = banks[-1]
@@ -148,11 +191,15 @@ for c, F in enumerate(FIGHTERS):
             far = max(x for x, _ in px)
             ys = [y for x, y in px if x >= far - 2]
             height = h - round(sum(ys) / len(ys))
-            hit = [far - origin - 12, max(height - 6, 0), 13, 12]
-        info.append(dict(bank=FIRST_BANK + len(banks) - 1, meta=meta, hit=hit,
-                         hurt=F["hurt_boxes"][fr["hurt"]]))
+            hit = [far - origin - 12, max(height - 6, 0), 13 + fr.get("reach", 0), 12]
+        entry = dict(bank=FIRST_BANK + len(banks) - 1, meta=meta, hit=hit, hurt=F["hurt_boxes"][fr["hurt"]])
+        if entry not in info:
+            info.append(entry)
+        index.append(info.index(entry))
         print(f"{F['id']:6} {name:9} {len(meta):2} sprites, {per_line(parts)} per line")
-    frame = lambda n: first + names.index(n)
+    assert len(info) < 255, "too many frames for one fighter"
+    infos.append(info)
+    frame = lambda n: index[names.index(n)]
 
     own = [0] * SPECIAL_SIZE
     for m, mv in F["moves"].items():
@@ -168,16 +215,19 @@ for c, F in enumerate(FIGHTERS):
     walk_b += [frame(n) for n in F["walk_back"]]
     idle_c += [frame(n) for n in F["idle_cycle"]]
     chars.append(dict(idle=frame("idle"), jump=frame("jump"), crouch=frame("crouch"), block=frame("block"),
-                      cblock=frame("cblock"), spec=c * SPECIAL_SIZE, cyc=c * 4, icyc=c * 8,
+                      cblock=frame("cblock"), specl=f"<(special+{c * SPECIAL_SIZE})", spech=f">(special+{c * SPECIAL_SIZE})", cyc=c * 4, icyc=c * 8,
                       walkl=int(F["walk_speed"] * 256) & 255, walkh=int(F["walk_speed"] * 256) >> 8,
                       jvl=int(F["jump_velocity"] * 256) & 255, jvh=int(F["jump_velocity"] * 256) >> 8,
+                      air=frame("hit_air"), down=frame("down"), getup=frame("getup"),
+                      wina=frame("win_a"), winb=frame("win_b"),
+                      infl=f"<info{c}", infh=f">info{c}",
                       cup=int(any(v["input"].get("motion") == "charge_d_u" for v in F["moves"].values()))))
     special += own
-assert len(info) < 256 and len(moves) < 128
+assert len(moves) < 256                 # a move number is one byte
 
 data = b"".join(b"".join(b).ljust(2048, b"\0") for b in banks)
-assert len(data) <= 65536, "too many sprite banks"
-Path("build/sprites.bin").write_bytes(data.ljust(65536, b"\0"))
+assert len(data) <= SPRITE_BYTES, "too many sprite banks"
+Path("build/sprites.bin").write_bytes(data.ljust(SPRITE_BYTES, b"\0"))
 out = []
 def table(label, values):
     values = [str(v & 255) if isinstance(v, int) else v for v in values]
@@ -185,6 +235,7 @@ def table(label, values):
         out.append((f"{label}: " if i == 0 else "  ") + ".byte " + ",".join(values[i:i + 16]))
 
 F = FIGHTERS[0]
+out += [f"NUM_CHARS = {len(FIGHTERS)}", f"EFFECTS_BANK = {FIRST_BANK}"]
 out.append(f"GRAV = {int(F['gravity'] * 256)}")
 out += [f"HOLD_TICKS = {F.get('hold_ticks', 8)}", f"HEALTH = {F['health']}",
         f"WINDOW = {F.get('motion_window', 10)}",
@@ -197,6 +248,24 @@ table("walk_back", walk_b)
 table("idle_cycle", idle_c)
 table("move_sfx", [1 if m["input"]["button"] == "A" else 2 for m in moves])
 table("move_damage", [m["damage"] for m in moves])
+def script(m):
+    i = m["input"]
+    return "SC_" + {"qcf": "QCF", "qcb": "QCB", "dp": "DP", "charge_b_f": "BF", "charge_d_u": "DU", "mash": "MASH"}[i["motion"]] + "_" + i["button"]
+roles = {r: [] for r in ("shot", "rise", "rush", "close")}     # for the computer opponent
+for F in FIGHTERS:
+    mine = {}
+    for m in F["moves"].values():
+        i = m["input"]
+        if not i.get("motion") or i["strength"] != "weak":
+            continue
+        role = ("shot" if "projectile" in m else "close" if i["motion"] == "mash"
+                else "rise" if m.get("flight", {}).get("vy") else "rush")
+        mine[role] = script(m)
+    for r in roles:
+        roles[r].append(mine.get(r, 0))
+for r, values in roles.items():
+    table(f"cpu_{r}", values)
+table("move_knock", [int(bool(m["input"].get("motion")) and m["input"]["strength"] == "strong") for m in moves])
 table("move_air", [int(m["input"].get("stance") == "jump") for m in moves])
 for i, m in enumerate(moves):
     table(f"move{i}", [v for step in m["steps"] for v in step] + [255])
@@ -211,20 +280,25 @@ for j, axis in enumerate("xy"):
 for j, axis in enumerate("xywh"):
     table(f"proj_b{axis}", [p["box"][j] if p else 0 for p in pr])
 fl = [m.get("flight", {}) for m in moves]
+for k in (0, 1):                                  # steps at which a move may hit again
+    table(f"rehit{k}", [m["rehit"][k] * 2 if "rehit" in m else 255 for m in moves])
 table("fly_from", [f["from"] * 2 if f else 255 for f in fl])       # as a stepi value
 table("fly_until", [f.get("until", 0) * 2 for f in fl])            # hover ends here
 table("fly_height", [f.get("height", 0) for f in fl])
 for axis in ("vx", "vy"):
     table(f"fly_{axis}l", [int(f.get(axis, 0) * 256) for f in fl])
     table(f"fly_{axis}h", [int(f.get(axis, 0) * 256) >> 8 for f in fl])
-table("proj_tiles", [1, 3, 1, 3, 13, 15, 17, 19])          # slot 2 = $1000: odd tile numbers
-for kind in ("hurt", "hit"):
-    for j, axis in enumerate("xywh"):
-        table(f"{kind}_{axis}", [f[kind][j] for f in info])
-table("frame_bank", [f["bank"] for f in info])
-for i, f in enumerate(info):
-    table(f"meta{i}", [len(f["meta"])] + [v for p in f["meta"] for v in p])
-table("meta_lo", [f"<meta{i}" for i in range(len(info))])
-table("meta_hi", [f">meta{i}" for i in range(len(info))])
-Path("build/data.inc").write_text("\n".join(out) + "\n")
-print(f"{len(banks)} sprite banks of 32")
+table("proj_tiles", [1, 3, 1, 3, 13, 15, 17, 19, 21, 23, 25, 27,
+                     29, 31, 33, 35, 37, 39, 41, 43,
+                     1, 3, 1, 3, 45, 47, 49, 51, 53, 55, 57, 59])   # slot 2 = $1000: odd tile numbers
+for c, info in enumerate(infos):   # hurt x y w h, hit x y w h, bank, sprite list
+    for i, e in enumerate(info):
+        table(f"info{c}" if not i else f"info{c}_{i}",
+              e["hurt"] + e["hit"] + [e["bank"], f"<meta{c}_{i}", f">meta{c}_{i}"])
+data_lines, out = out, []               # the sprite lists live in their own bank
+for c, info in enumerate(infos):
+    for i, e in enumerate(info):
+        table(f"meta{c}_{i}", [len(e["meta"])] + [v for p in e["meta"] for v in p])
+Path("build/meta.inc").write_text("\n".join(out) + "\n")
+Path("build/data.inc").write_text("\n".join(data_lines) + "\n")
+print(f"{len(banks)} sprite banks of 64, {sum(map(len, infos))} frames, {len(moves)} moves")

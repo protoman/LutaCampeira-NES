@@ -14,12 +14,24 @@
   rts
 .endproc
 
-.if HAS_MUSIC
-.if SONG_STREAM
+; m_kind: 0 register stream, 1 note lists
+.proc music_start
+  lda m_kind
+  bne :+
+  jmp stream_start
+: jmp notes_start
+.endproc
+.proc music_update
+  lda m_kind
+  bne :+
+  jmp stream_update
+: jmp notes_update
+.endproc
+
 ; m_st mirrors $4004 $4006 $4007 $4008 $400A $400B $400C $400E
 silence:   .byte $30, 0, 0, $80, 0, 0, $30, 0
 
-.proc music_start
+.proc stream_start
   ldx #7
 : lda silence,x
   sta m_st,x
@@ -42,7 +54,7 @@ silence:   .byte $30, 0, 0, $80, 0, 0, $30, 0
   rts
 .endproc
 
-.proc music_update
+.proc stream_update
   lda m_on
   bne playing
   rts
@@ -113,13 +125,13 @@ hold:
 done:
   rts
 .endproc
-.else
+.if HAS_NOTES
 song_lo:   .byte <song_lead, <song_harmony, <song_bass, <song_drums
 song_hi:   .byte >song_lead, >song_harmony, >song_bass, >song_drums
 drum_vol:  .byte 10, 9, 4            ; kick, snare, hat
 drum_per:  .byte $0D, $07, $02
 
-.proc music_start
+.proc notes_start
   ldx #3
 : lda song_lo,x
   pha
@@ -191,7 +203,7 @@ got:
   rts
 .endproc
 
-.proc music_update
+.proc notes_update
   lda m_on
   bne playing
   rts
@@ -297,12 +309,7 @@ write:
 done:
   rts
 .endproc
-.endif
 .else
-.proc music_start
-  rts
-.endproc
-.proc music_update
-  rts
-.endproc
+notes_start = stream_start
+notes_update = stream_update
 .endif

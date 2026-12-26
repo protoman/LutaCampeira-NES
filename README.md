@@ -2,33 +2,41 @@
 
 A one-on-one fighting game for the NES (MMC5 mapper), written in 6502 assembly.
 
-Two fighters (Taekwon and Gaucho), weak and strong attacks, motion and charge
-specials, blocking, rounds, result screens, sound effects and two stages.
+Eight fighters, each with a home stage. Weak and strong attacks, motion, charge
+and repeated-press specials, blocking, knockdowns, rounds, result screens, sound
+effects and a computer opponent that gets harder as you go.
 
 ## Building
 
 Needs `cc65`, `make`, Python 3 with Pillow, NumPy and SciPy, and FCEUX to run.
 
-    make run                 # Korean stage
-    make run STAGE=gaucho    # mission ruins stage
+    make run
 
-The ROM is written to `build/fighter.nes`. Each build holds one stage.
+The ROM is written to `build/fighter.nes` (MMC5, 128 KB PRG and 512 KB CHR).
 
 The gaucho stage's music is not included in this repository. Without
-`art/music/milonga-para-as-missoes.mid` that stage builds silent.
+`art/music/milonga-para-as-missoes.mid` that stage plays the Korean song.
 
 ## Controls
 
 A punches and B kicks: tap for weak, hold for strong. Hold away from the
-opponent to block. Moves below are written facing right.
+opponent to block. In a one-player game the computer controls the opponent; a
+second person takes part by choosing their own fighter with controller 2.
 
-| Fighter | Move                 | Input                          |
-|---------|----------------------|--------------------------------|
-| Taekwon | projectile           | down, down-forward, forward + A |
-| Taekwon | rising uppercut      | forward, down, down-forward + A |
-| Taekwon | spinning kick        | down, down-back, back + B       |
-| Gaucho  | boleadeiras          | hold back, then forward + A     |
-| Gaucho  | spur flip kick       | hold down, then up + B          |
+Specials, written facing right. `qcf` is down, down-forward, forward; `qcb` is
+down, down-back, back; `dp` is forward, down, down-forward; `charge >` is hold
+back, then forward; `charge ^` is hold down, then up; `tap` is press repeatedly.
+
+| Fighter   | Projectile     | Rising       | Travelling or close |
+|-----------|----------------|--------------|---------------------|
+| Taekwon   | qcf + A        | dp + A       | qcb + B             |
+| Rodrigo   | charge > + A   | charge ^ + B |                     |
+| Cosplayer | qcf + A        | dp + A       | qcb + B             |
+| Capoeira  | qcf + A        | dp + B       | qcb + B             |
+| Potira    | qcf + A        | dp + A       | qcb + B             |
+| Trucker   | charge > + A (tyre roll) | charge ^ + B | tap A     |
+| Huang     | charge > + A   | charge ^ + B | tap A               |
+| Fighter   | qcf + A        | dp + A       | qcb + B             |
 
 ## Layout
 

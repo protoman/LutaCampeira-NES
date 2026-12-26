@@ -6,8 +6,14 @@ XMAX  = 231
 BODY  = 20           ; minimum distance between fighters on the ground
 STUN  = 16
 WINS_NEEDED = 2
+SPY = 6              ; her fan needs her own sprite palette
+MASH_WINDOW = 20     ; frames allowed between repeated presses
+CAPOEIRA = 3         ; the character with two garment colours
 BANK_PLAY = $80      ; $5115: 16 KB of PRG ROM at $8000
 BANK_LOAD = $82
+BANK_MUSIC = $84
+BANK_META = $86      ; sprite lists
+FIGHTER = 7          ; his can is drawn in the body colours
 
 BTN_A = $80
 BTN_START = $10
@@ -18,11 +24,20 @@ BTN_DOWN = $04
 BTN_B = $40
 
 .segment "HEADER"
-  .byte "NES", $1A, 4, 16, $50, $08, 0, 0, 0, 0, 0, 0, 0, 0
+  .byte "NES", $1A, 8, 64, $50, $08, 0, 0, 0, 0, 0, 0, 0, 0
 .segment "CHR"
-  .incbin "build/stage_chr.bin", 0, $6000
+  .incbin "build/stage_korea_chr.bin"
+  .incbin "build/stage_gaucho_chr.bin"
+  .incbin "build/stage_cosplayer_chr.bin"
+  .incbin "build/stage_capoeira_chr.bin"
+  .incbin "build/stage_indigena_chr.bin"
+  .incbin "build/stage_trucker_chr.bin"
+  .incbin "build/stage_spy_chr.bin"
+  .incbin "build/stage_fighter_chr.bin"
   .incbin "build/post_chr.bin"
   .incbin "build/select_chr.bin"
+  .incbin "build/title_chr.bin"
+.segment "SPRCHR"
   .incbin "build/sprites.bin"
 
 .zeropage
@@ -35,9 +50,26 @@ cam:        .res 1       ; 0..CAM_MAX
 shown_x:    .res 1       ; scroll of the frame being drawn
 col_f:      .res 1       ; ExRAM holds stage columns col_f+1 .. col_f+32
 cptr:       .res 2
+stage:      .res 1
+stage_bank: .res 1
+col_lop:    .res 2       ; this stage's column address tables
+col_hip:    .res 2
+bar_full:   .res 1       ; HUD tile of the health bar's yellow
+m_kind:     .res 1
+cpu_ptr:    .res 2       ; computer opponent: place in its input script
+cpu_t:      .res 1
+cpu_in:     .res 1
+cpu_pm:     .res 1       ; what the player was doing last frame
+cpu_pp:     .res 1
+cpu_pa:     .res 1
+cpu_rested: .res 1
+cpu_level:  .res 1
+seed:       .res 1
+sptr:       .res 2       ; this character's special-move table
+shot_pal:   .res 2       ; sprite palette of each fighter's projectile
 banks:      .res 2       ; sprite CHR bank of each fighter
 jvx:        .res 2       ; jump drift: 0 none, 1 right, 2 left
-mode:       .res 1       ; 0 selection screen, 1 fight
+mode:       .res 1       ; 0 selection screen, 1 fight, 2 result, 3 title
 cursor:     .res 2       ; card 0..7 of each player
 ready_p:    .res 2       ; player confirmed
 countdown:  .res 1
@@ -70,13 +102,21 @@ f_jump:     .res 2
 f_crouch:   .res 2
 f_block:    .res 2
 f_cblock:   .res 2
-f_spec:     .res 2
+f_specl:    .res 2
+f_spech:    .res 2
 f_cyc:      .res 2
 f_icyc:     .res 2
 f_walkl:    .res 2
 f_walkh:    .res 2
 f_jvl:      .res 2
 f_jvh:      .res 2
+f_air: .res 2
+f_down: .res 2
+f_getup: .res 2
+f_wina: .res 2
+f_winb: .res 2
+f_infl: .res 2
+f_infh: .res 2
 f_cup:      .res 2
 
 ; per-fighter arrays, index X = 0 or 1
@@ -101,6 +141,10 @@ hitnow: .res 2
 walking:.res 2
 guard:  .res 2       ; blockstun: 1 standing, 2 crouching
 fly:    .res 2       ; a special move is carrying the fighter
+down:   .res 2       ; knocked down: 1 in the air, 2 lying, 3 getting up
+downt:  .res 2
+knock:  .res 1       ; this hit knocks down
+fptr:   .res 2       ; record of the current frame
 late:   .res 2       ; the charge kick was pressed just after leaving the ground
 lastd:  .res 2       ; direction on the previous frame
 dir:    .res 2       ; numpad direction relative to facing
@@ -108,9 +152,11 @@ button: .res 2       ; button being held ($80 A, $40 B)
 motion: .res 2       ; motion latched when that button was pressed
 seqp:   .res 6       ; progress of qcf, qcb, dp (index fighter + 2*motion)
 seqt:   .res 6
-ready:  .res 10      ; motion completed recently (fighter + 2*(id-1))
+ready:  .res 12      ; motion completed recently (fighter + 2*(id-1))
 chgb:   .res 2
 keepb:  .res 2
+mashn:  .res 2       ; presses of A in quick succession
+masht:  .res 2
 chgd:   .res 2
 keepd:  .res 2
 pon:    .res 2       ; projectile of each fighter
@@ -122,17 +168,24 @@ pface:  .res 2
 
 .segment "RODATA"
 .include "build/data.inc"
-.include "build/stage.inc"
+.segment "META"
+.include "build/meta.inc"
+.segment "RODATA"
+.include "build/stages.inc"
 .include "build/select.inc"
+.include "build/title.inc"
 .include "src/sfx.inc"
+.segment "MUSIC"
 .include "build/music.inc"
 .segment "CODE"
 .include "src/player.inc"
+.include "src/cpu.inc"
+.segment "CODE"
 .include "build/post.inc"
 card_left:  .byte 1, 17              ; result card columns (read with the load bank mapped)
 
 sequences: .byte 2,3,6, 2,1,4, 6,2,3      ; qcf, qcb, dp
-priority:  .byte 3,1,2,4,5                ; dp beats qcf
+priority:  .byte 6,3,1,2,4,5              ; repeated presses first, then dp beats qcf
 is_back:    .byte 0, 1,0,0, 1,0,0, 1,0,0  ; indexed by numpad direction
 is_forward: .byte 0, 0,0,1, 0,0,1, 0,0,1
 
@@ -153,6 +206,7 @@ loop:
   sta guard,x
   sta fly,x
   sta late,x
+  sta down,x
   txa
   sta face,x
   lda #HEALTH
@@ -171,7 +225,7 @@ clear:
   sta xh
   lda #176
   sta xh+1
-  rts
+  jmp cpu_reset
 .endproc
 
 .proc read_pads
@@ -244,6 +298,28 @@ vertical:
 : lda tmp
   sta dir,x
 
+  lda masht,x
+  beq :+
+  dec masht,x
+  bne :+
+  lda #0
+  sta mashn,x
+: lda prev,x
+  eor #$FF
+  and pad,x
+  and #BTN_A
+  beq aged
+  lda #MASH_WINDOW
+  sta masht,x
+  lda mashn,x
+  cmp #3
+  bcs tapped
+  inc mashn,x
+  bne aged
+tapped:              ; the fourth press and after
+  lda #BUTTON_WINDOW
+  sta ready+10,x
+aged:
   txa                ; age completed motions
   tay
 age:
@@ -254,7 +330,7 @@ age:
   sta ready,y
 : iny
   iny
-  cpy #10
+  cpy #12
   bcc age
 
   lda #0             ; tmp+1 = start of this motion in the sequence table
@@ -451,17 +527,24 @@ grounded:
   adc #1
 : sta tmp+2          ; stance*2 + button
   asl a
-  clc
-  adc tmp+2
-  asl a              ; times 6 motions
+  asl a
+  asl a
+  sec
+  sbc tmp+2          ; times 7 motions
   clc
   adc tmp+3
   asl a
-  clc
-  adc f_spec,x
   tay
-  lda special,y
-  ora special+1,y
+  lda f_specl,x
+  sta sptr
+  lda f_spech,x
+  sta sptr+1
+  lda (sptr),y
+  iny
+  ora (sptr),y
+  php
+  dey
+  plp
   rts
 .endproc
 
@@ -494,13 +577,13 @@ try:
 : sta ready,y
   iny
   iny
-  cpy #10
+  cpy #12
   bcc :-
   rts
 next:
   ldy tmp+4
   iny
-  cpy #5
+  cpy #6
   bcc try
   rts
 .endproc
@@ -510,7 +593,10 @@ next:
   jsr read_motion
   lda #0
   sta walking,x
-  lda stun,x
+  lda down,x
+  beq :+
+  jmp downed
+: lda stun,x
   beq not_stunned
   dec stun,x
   jmp pose
@@ -584,7 +670,7 @@ choose:
   clc
   adc tmp+4
   tay
-  lda special,y
+  lda (sptr),y
   bne start
   sta hold,x
   sta late,x
@@ -656,13 +742,33 @@ start_move:
   jmp gravity
 
 attacking:
+  lda ready+10,x     ; tapping A turns the punch in progress into the special
+  beq first_step
+  lda #BTN_A
+  sta button,x
+  lda #6
+  jsr has_move
+  beq first_step
+  lda (sptr),y
+  cmp move,x
+  beq first_step
+  sta tmp
+  iny
+  lda (sptr),y
+  cmp move,x
+  beq first_step
+  lda #0
+  sta ready+10,x
+  lda tmp
+  jmp start_move
+first_step:
   lda stepi,x        ; the first step of an attack can still become a special
   bne running
   jsr latch_motion
   lda motion,x
   beq running
   jsr has_move
-  lda special,y
+  lda (sptr),y
   beq running
   cmp move,x
   beq running
@@ -739,6 +845,59 @@ fall:
   lda f_idle,x
   sta frame,x
 done:
+  rts
+
+downed:
+  lda #0
+  sta guard,x
+  lda down,x
+  cmp #2
+  beq lying
+  cmp #3
+  beq rising
+  lda yh,x
+  ora yl,x
+  ora vyl,x
+  ora vyh,x
+  beq landed_back
+  lda face,x         ; fly away from the way it faces
+  beq backwards
+  inc xh,x
+  inc xh,x
+  jmp gravity
+backwards:
+  dec xh,x
+  dec xh,x
+  jmp gravity
+landed_back:
+  lda #2
+  sta down,x
+  lda #40
+  sta downt,x
+lying:
+  lda f_down,x
+  sta frame,x
+  dec downt,x
+  bne stay
+  lda health,x
+  bne get_up
+  inc downt,x        ; knocked out: stays there
+stay:
+  rts
+get_up:
+  lda #3
+  sta down,x
+  lda #18
+  sta downt,x
+rising:
+  lda f_getup,x
+  sta frame,x
+  dec downt,x
+  bne stay
+  lda #0
+  sta down,x
+  lda f_idle,x
+  sta frame,x
   rts
 .endproc
 
@@ -868,6 +1027,14 @@ set:
   sta timer,x
   ldy move,x
   lda stepi,x
+  cmp rehit0-1,y
+  beq rearm
+  cmp rehit1-1,y
+  bne :+
+rearm:
+  lda #0
+  sta landed,x
+: lda stepi,x
   cmp fly_from-1,y
   bne :+
   jsr take_off
@@ -1079,6 +1246,8 @@ span:
   lda #0
   sta pon,x
   ldy pmv,x
+  lda move_knock-1,y
+  sta knock
   lda move_damage-1,y
   sta tmp
   lda pface,x
@@ -1095,6 +1264,8 @@ done:
 .proc push_apart
   lda yh
   ora yh+1
+  ora down
+  ora down+1
   bne done
   ldx #0             ; X = left fighter, Y = right fighter
   ldy #1
@@ -1143,7 +1314,40 @@ done:
 
 ; X = defender. tmp = origin x, tmp+5 = signed left edge, tmp+4 = width,
 ; tmp+1..tmp+2 = vertical span. Carry set if it touches the hurt box.
+; fptr = record of fighter X's frame (11 bytes each)
+.proc frame_ptr
+  lda #0
+  sta fptr+1
+  lda frame,x
+  asl a
+  rol fptr+1
+  asl a
+  rol fptr+1         ; frame * 4
+  clc
+  adc frame,x
+  bcc :+
+  inc fptr+1
+: asl a
+  rol fptr+1         ; * 10
+  clc
+  adc frame,x
+  bcc :+
+  inc fptr+1         ; * 11
+: clc
+  adc f_infl,x
+  sta fptr
+  lda fptr+1
+  adc f_infh,x
+  sta fptr+1
+  rts
+.endproc
+
 .proc overlaps_hurt
+  lda down,x         ; nobody can hit a fighter on the way down
+  beq :+
+  clc
+  rts
+:
   lda tmp+5
   clc
   adc tmp+4
@@ -1157,24 +1361,29 @@ done:
   adc tmp+4
   jsr add_clamped
   sta tmp+4          ; right edge
-  ldy frame,x
-  lda hurt_y,y
+  jsr frame_ptr
+  ldy #1
+  lda (fptr),y
   clc
   adc yh,x
   cmp tmp+2
   bcs miss
-  adc hurt_h,y
+  ldy #3
+  adc (fptr),y
   cmp tmp+1
   bcc miss
   lda xh,x
   sta tmp
-  lda hurt_x,y       ; hurt boxes are mirrored around the fighter
+  ldy #0
+  lda (fptr),y       ; hurt boxes are mirrored around the fighter
   jsr add_clamped
   cmp tmp+4
   bcs miss
-  lda hurt_x,y
+  ldy #0
+  lda (fptr),y
   clc
-  adc hurt_w,y
+  ldy #2
+  adc (fptr),y
   jsr add_clamped
   cmp tmp+3
   bcc miss
@@ -1193,28 +1402,34 @@ miss:
   beq no
   lda landed,x
   bne no
-  ldy frame,x
-  lda hit_w,y
+  jsr frame_ptr
+  ldy #6
+  lda (fptr),y
   beq no
   sta tmp+4
-  lda hit_y,y
+  ldy #5
+  lda (fptr),y
   clc
   adc yh,x
   sta tmp+1
-  adc hit_h,y
+  ldy #7
+  adc (fptr),y
   sta tmp+2
   lda xh,x
   sta tmp
   lda face,x
   bne left
-  lda hit_x,y
+  ldy #4
+  lda (fptr),y
   jmp span
 left:
   lda #0
   sec
-  sbc hit_x,y
+  ldy #4
+  sbc (fptr),y
   sec
-  sbc hit_w,y
+  ldy #6
+  sbc (fptr),y
 span:
   sta tmp+5
   txa
@@ -1276,6 +1491,29 @@ hurt:
   lda #0
 store:
   sta health,y
+  cmp #0             ; the last hit always knocks down
+  beq fall
+  lda knock
+  beq standing
+fall:
+  lda #1
+  sta down,y
+  lda #0
+  sta stun,y
+  sta move,y
+  sta hold,y
+  sta jvx,y
+  sta fly,y
+  sta vyl,y
+  lda #3
+  sta vyh,y
+  lda tmp+1          ; turn to the attacker
+  eor #1
+  sta face,y
+  lda f_air,y
+  sta frame,y
+  rts
+standing:
   lda #STUN
   sta stun,y
   lda #0
@@ -1311,6 +1549,20 @@ push_left:
   beq done
   inc landed,x
   ldy move,x
+  beq done           ; a trade: the other hit already stopped this move
+  lda #0
+  sta knock
+  lda move_knock-1,y
+  beq plain
+  lda rehit1-1,y     ; a move that hits several times knocks down with the last
+  cmp #$FF
+  beq last
+  lda stepi,x
+  cmp rehit1-1,y
+  bcc plain
+last:
+  inc knock
+plain:
   lda move_damage-1,y
   sta tmp
   lda face,x
@@ -1345,8 +1597,7 @@ done:
   clc
   adc tmp+2
   sta tmp+2
-  ldy f_char,x
-  lda proj_pal,y
+  lda shot_pal,x
   sta tmp+3
   lda pface,x
   beq :+
@@ -1493,9 +1744,11 @@ limit:               ; tmp+2 = min(tmp+2, A)
 : tay
   and #31
   tax
-  lda col_lo,y
+  lda stage_bank
+  sta $5115
+  lda (col_lop),y
   sta cptr
-  lda col_hi,y
+  lda (col_hip),y
   sta cptr+1
   ldy #0
 .repeat 26, row
@@ -1503,6 +1756,8 @@ limit:               ; tmp+2 = min(tmp+2, A)
   sta $5C80+row*32,x
   iny
 .endrepeat
+  lda #BANK_PLAY
+  sta $5115
   rts
 .endproc
 
@@ -1536,13 +1791,18 @@ done:
 
 ; X = fighter. Append its metasprite to OAM.
 .proc draw
-  ldy frame,x
-  lda frame_bank,y
+  jsr frame_ptr
+  ldy #8
+  lda (fptr),y
   sta banks,x
-  lda meta_lo,y
+  iny
+  lda (fptr),y
   sta ptr
-  lda meta_hi,y
+  iny
+  lda (fptr),y
   sta ptr+1
+  lda #BANK_META
+  sta $5115
   txa
   asl a
   asl a
@@ -1644,6 +1904,8 @@ next:
   dec tmp
   bne loop
   stx oam_i
+  lda #BANK_PLAY
+  sta $5115
   rts
 .endproc
 
@@ -1675,6 +1937,10 @@ hide:
 .proc tick
   inc ticks
   jsr read_pads
+  lda versus
+  bne :+
+  jsr cpu_think      ; no second player: the computer's buttons
+:
   lda health
   beq over
   lda health+1
@@ -1734,7 +2000,7 @@ counted:
 waiting:
   inc over_t
   lda over_t
-  cmp #150
+  cmp #200
   bcs finished
   lda #0             ; no more control
   sta pad
@@ -1747,15 +2013,28 @@ waiting:
   ldx #1
   jsr update
   jsr clamp_x
+  lda over_t
+  cmp #40
+  bcc shown
   ldx #1
-loser:
-  lda health,x
+winners:
+  lda health,x       ; the one still standing celebrates
+  beq :+
+  lda move,x
+  ora down,x
   ora yh,x
+  ora yl,x
   bne :+
-  lda f_crouch,x     ; head down
+  lda f_wina,x
+  sta frame,x
+  lda over_t
+  and #16
+  beq :+
+  lda f_winb,x
   sta frame,x
 : dex
-  bpl loser
+  bpl winners
+shown:
   jmp build_oam
 finished:
   lda wins
@@ -1922,7 +2201,7 @@ find:
   and char_bit,y
   beq found
   iny
-  cpy #2
+  cpy #NUM_CHARS
   bne find
 menu:
   jmp load_select    ; lost, two players, or champion
@@ -1951,10 +2230,10 @@ loop:
   lda #0
 keep:
   sta tmp
-  lda #2
+  lda bar_full       ; yellow (solid tile of that colour)
   bne put
 empty:
-  lda #0
+  lda #2             ; red
 put:
   sta $2007
   dey
@@ -2016,6 +2295,78 @@ put:
   bpl :-
   lda #$A0           ; NMI on, 8x16 sprites
   sta $2000
+  rts
+.endproc
+
+; The title screen, shown at power on.
+.proc load_title
+  jsr screen_off
+  lda #$3F
+  sta $2006
+  ldx #0
+  stx $2006
+: lda title_pal,x
+  sta $2007
+  inx
+  cpx #16
+  bne :-
+  ldx #0             ; no sprites
+  lda #$FF
+: sta OAM,x
+  inx
+  bne :-
+  lda #$20
+  sta $2006
+  lda #0
+  sta $2006
+  lda #2             ; ExRAM as plain RAM while filling it
+  sta $5104
+  lda #BANK_LOAD
+  sta $5115
+  ldx #0
+: lda title_nt,x
+  sta $2007
+  lda title_ex,x
+  sta $5C00,x
+  inx
+  bne :-
+: lda title_nt+256,x
+  sta $2007
+  lda title_ex+256,x
+  sta $5D00,x
+  inx
+  bne :-
+: lda title_nt+512,x
+  sta $2007
+  lda title_ex+512,x
+  sta $5E00,x
+  inx
+  bne :-
+: lda title_nt+768,x
+  sta $2007
+  lda title_ex+768,x
+  sta $5F00,x
+  inx
+  bne :-
+  lda #BANK_PLAY
+  sta $5115
+  lda #1
+  sta $5104
+  lda #3
+  sta mode
+  jmp screen_on
+.endproc
+
+.proc title_tick
+  inc ticks
+  jsr read_pads
+  lda prev
+  eor #$FF
+  and pad
+  and #(BTN_A|BTN_START)
+  beq done
+  jmp load_select
+done:
   rts
 .endproc
 
@@ -2329,14 +2680,115 @@ corner_x:
   rts
 .endproc
 
+; Sprite palettes 2 and 3 belong to players 1 and 2: headgear, or capoeira's trousers.
+.proc accent_palettes
+  ldx #1
+each:
+  ldy f_char,x
+  lda proj_pal,y
+  sta shot_pal,x
+  lda f_char
+  cmp #CAPOEIRA
+  beq own
+  cmp #SPY
+  beq own
+  lda f_char+1
+  cmp #CAPOEIRA
+  beq own
+  cmp #SPY
+  bne colours
+own:                 ; the usual projectile palette may be green: use your own
+  txa
+  clc
+  adc #2
+  sta shot_pal,x
+colours:
+  lda f_char,x
+  cmp #FIGHTER
+  bne :+
+  txa
+  sta shot_pal,x
+: lda #$3F
+  sta $2006
+  lda accent_at,x
+  sta $2006
+  lda f_char,x
+  cmp #CAPOEIRA
+  bne plain
+  lda dye_dark,x
+  sta $2007
+  lda #$17
+  sta $2007
+  lda dye_pants,x
+  sta $2007
+  jmp next
+plain:
+  txa
+  eor #1
+  tay
+  lda dye_dark,x     ; colour 1 is only seen in projectiles
+  cpy #0
+  bne :+
+  lda #$27           ; player 2
+: pha
+  lda f_char,y
+  cmp #CAPOEIRA
+  bne :+
+  pla
+  lda #$27           ; keep flames orange in this palette
+  pha
+: pla
+  sta $2007
+  lda #$30
+  sta $2007
+  cpx #0
+  bne second
+  ldy f_char
+  lda accent,y
+  jmp :+
+second:
+  lda #$28
+: sta $2007
+next:
+  dex
+  bmi :+
+  jmp each
+: rts
+.endproc
+
 .proc load_fight
   jsr screen_off
   lda #$3F
   sta $2006
   ldx #0
   stx $2006
-: lda stage_pal,x    ; background colours come with the stage
+  ldy cursor+1       ; the fight is at the opponent's home
+  lda card_char,y    ; stages are in the order of the characters
+  sta stage
+  tay
+  lda stage_lol,y
+  sta col_lop
+  lda stage_loh,y
+  sta col_lop+1
+  lda stage_hil,y
+  sta col_hip
+  lda stage_hih,y
+  sta col_hip+1
+  lda stage_banks,y
+  sta stage_bank
+  lda stage_bars,y
+  sta bar_full
+  lda stage_song,y
+  sta m_kind
+  tya
+  asl a
+  asl a
+  asl a
+  asl a
+  tay
+: lda stage_pals,y   ; background colours come with the stage
   sta $2007
+  iny
   inx
   cpx #16
   bne :-
@@ -2353,8 +2805,8 @@ chosen:
   lda card_char,y
   sta f_char,x
   tay
-.repeat 13, i
-  lda c_idle+i*2,y
+.repeat 21, i
+  lda c_idle+i*NUM_CHARS,y
   sta f_idle+i*2,x
 .endrepeat
   dex
@@ -2382,16 +2834,16 @@ colours:
 .endrepeat
   dex
   bpl colours
-
+  jsr accent_palettes
   lda #$20           ; both nametables
   sta $2006
   lda #0
   sta $2006
   sta ptr
-  lda #>stage_nt
-  .assert <stage_nt = 0, lderror, "stage_nt must be page aligned"
+  ldy stage
+  lda stage_nth,y    ; page aligned: STAGES starts with 2 KB maps
   sta ptr+1
-  lda #BANK_LOAD
+  lda stage_bank
   sta $5115
   ldx #8
   ldy #0
@@ -2437,16 +2889,20 @@ colours:
   jsr build_oam
   lda m_on           ; the music carries on between rounds
   bne :+
+  lda #BANK_MUSIC
+  sta $5115
   jsr music_start
+  lda #BANK_PLAY
+  sta $5115
 :
   jmp screen_on
 .endproc
 
 .proc setup
-  lda #32            ; effects bank in slot 2
+  lda #EFFECTS_BANK  ; in slot 2
   sta $5125
   jsr sfx_init
-  jsr load_select
+  jsr load_title
   cli
 forever:
   lda frame_done
@@ -2455,16 +2911,25 @@ forever:
   beq menu
   cmp #1
   beq fight
+  cmp #3
+  beq title
   jsr post_tick
   jmp ran
 menu:
   jsr select_tick
   jmp ran
+title:
+  jsr title_tick
+  jmp ran
 fight:
   jsr tick
 ran:
   jsr sfx_update
+  lda #BANK_MUSIC
+  sta $5115
   jsr music_update
+  lda #BANK_PLAY
+  sta $5115
   lda #0
   sta frame_done
   jmp forever
@@ -2477,13 +2942,35 @@ ran:
   tya
   pha
   lda frame_done     ; logic still running: keep last frame's picture
-  bne show
+  beq :+
+  jmp show
+:
   sta $2003
   lda #2
   sta $4014
   lda mode
   cmp #1
   beq :+
+  cmp #3
+  bne still
+  lda #$3F           ; blink PRESS START: colour 1 of palette 3
+  sta $2006
+  lda #$0D
+  sta $2006
+  lda ticks
+  and #$20
+  beq lit
+  lda #$0F           ; black: the words vanish
+  bne blink
+lit:
+  lda #$30
+blink:
+  sta $2007
+  lda #$20           ; leave the address off the palette
+  sta $2006
+  lda #$00
+  sta $2006
+still:
   inc frame_done
   jmp show
 : lda banks
@@ -2576,23 +3063,34 @@ done:
 
 .segment "RODATA"
 .segment "LOADDATA"
-stage_nt: .incbin "build/stage_nt.bin"
 select_nt:  .incbin "build/select_nt.bin"
 select_ex:  .incbin "build/select_ex.bin"
+title_nt:   .incbin "build/title_nt.bin"
+title_ex:   .incbin "build/title_ex.bin"
 post_ex:    .incbin "build/post_ex.bin"
 .segment "RODATA"
-stage_ex: .incbin "build/stage_ex.bin"
-playable:   .byte 1,0,0,0, 1,0,0,0       ; cards that have a fighter
-card_char:  .byte 0,0,0,0, 1,0,0,0
+stage_song: .byte 0, 1, 0, 0, 0, 0, 0, 0   ; see m_kind
+playable:   .byte 1,1,1,1, 1,1,1,1       ; cards that have a fighter
+card_char:  .byte 0,7,5,2, 1,6,3,4
 body_at:    .byte $11,$15          ; $3F11, $3F15: sprite palettes 0 and 1
 body_pal:                                 ; per character: player 1, player 2
   .byte $0F,$1A,$37, $0F,$12,$37
   .byte $07,$27,$30, $01,$27,$30         ; gaucho: brown or navy, skin, white
-proj_pal:   .byte 3, 2
+  .byte $01,$27,$30, $0A,$27,$30         ; cosplayer: navy or green, skin, white
+  .byte $0F,$17,$30, $01,$17,$30         ; capoeira: skin, white shirt
+  .byte $0F,$27,$37, $01,$27,$31         ; indigena: skin, straw or blue
+  .byte $0F,$27,$12, $0F,$27,$1A         ; trucker: skin, denim or green
+  .byte $0F,$27,$25, $0F,$27,$21         ; spy: skin, pink or light blue
+  .byte $0F,$27,$02, $0F,$27,$06         ; fighter: skin, navy or maroon
+proj_pal:   .byte 3, 2, 3, 3, 3, 3, 3, 3
+accent:     .byte $30, $30, $16, $1A, $16, $16, $25, $17
+accent_at:  .byte $19, $1D
+dye_dark:   .byte $0F, $01
+dye_pants:  .byte $1A, $12
 cursor_pal:
   .byte $0F,$16,$28,$30, $0F,$12,$21,$30, $0F,$0F,$30,$30, $0F,$0F,$30,$30
-char_card:  .byte 0, 4                    ; selection card of each character
-char_bit:   .byte 1, 2
+char_card:  .byte 0, 4, 3, 6, 7, 2, 5, 1            ; selection card of each character
+char_bit:   .byte 1, 2, 4, 8, 16, 32, 64, 128
 sprite_pal:
   .byte $0F,$0F,$1A,$37, $0F,$0F,$12,$37, $0F,$0F,$30,$30, $0F,$27,$30,$28
 

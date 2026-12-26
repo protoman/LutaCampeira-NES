@@ -1,0 +1,784 @@
+{
+ "id": "trucker",
+ "name": "Trucker",
+ "walk_speed": 1.0,
+ "health": 100,
+ "jump_velocity": 4.25,
+ "gravity": 0.25,
+ "hold_ticks": 8,
+ "motion_window": 16,
+ "charge_ticks": 30,
+ "charge_window": 16,
+ "button_window": 24,
+ "hurt_boxes": {
+  "stand": [
+   -8,
+   0,
+   16,
+   40
+  ],
+  "crouch": [
+   -10,
+   0,
+   20,
+   27
+  ],
+  "jump": [
+   -9,
+   2,
+   17,
+   35
+  ]
+ },
+ "idle_cycle": [
+  "idle",
+  "idle",
+  "breathe_a",
+  "breathe_b",
+  "breathe_b",
+  "breathe_a",
+  "idle",
+  "idle"
+ ],
+ "walk_forward": [
+  "walk_f1",
+  "walk_f2",
+  "walk_f3",
+  "walk_f4"
+ ],
+ "walk_back": [
+  "walk_b1",
+  "walk_b2",
+  "walk_b3",
+  "walk_b4"
+ ],
+ "frames": {
+  "walk_f1": {
+   "pose": 601,
+   "hurt": "stand"
+  },
+  "walk_f2": {
+   "pose": 602,
+   "hurt": "stand"
+  },
+  "walk_f3": {
+   "pose": 603,
+   "hurt": "stand"
+  },
+  "walk_f4": {
+   "pose": 604,
+   "hurt": "stand"
+  },
+  "walk_b1": {
+   "pose": 605,
+   "hurt": "stand"
+  },
+  "walk_b2": {
+   "pose": 606,
+   "hurt": "stand"
+  },
+  "walk_b3": {
+   "pose": 607,
+   "hurt": "stand"
+  },
+  "walk_b4": {
+   "pose": 608,
+   "hurt": "stand"
+  },
+  "idle": {
+   "pose": 600,
+   "hurt": "stand"
+  },
+  "breathe_a": {
+   "pose": 640,
+   "hurt": "stand"
+  },
+  "breathe_b": {
+   "pose": 639,
+   "hurt": "stand"
+  },
+  "block": {
+   "pose": 611,
+   "hurt": "stand"
+  },
+  "cblock": {
+   "pose": 612,
+   "hurt": "crouch"
+  },
+  "crouch": {
+   "pose": 609,
+   "hurt": "crouch"
+  },
+  "jump": {
+   "pose": 610,
+   "hurt": "jump"
+  },
+  "windup": {
+   "pose": 613,
+   "hurt": "stand"
+  },
+  "punch": {
+   "pose": 614,
+   "hurt": "stand",
+   "attack": true
+  },
+  "knee": {
+   "pose": 615,
+   "hurt": "stand"
+  },
+  "kick": {
+   "pose": 616,
+   "hurt": "stand",
+   "attack": true
+  },
+  "kick_high": {
+   "pose": 617,
+   "hurt": "stand",
+   "attack": true,
+   "reach": 12
+  },
+  "cpunch": {
+   "pose": 618,
+   "hurt": "crouch",
+   "reach": 6,
+   "attack": true
+  },
+  "ckick": {
+   "pose": 619,
+   "hurt": "crouch",
+   "reach": 4,
+   "attack": true
+  },
+  "sweep": {
+   "pose": 620,
+   "hurt": "crouch",
+   "attack": true
+  },
+  "jpunch": {
+   "pose": 621,
+   "hurt": "jump",
+   "attack": true
+  },
+  "jpunch2": {
+   "pose": 622,
+   "hurt": "jump",
+   "attack": true
+  },
+  "jkick": {
+   "pose": 638,
+   "hurt": "jump",
+   "attack": true
+  },
+  "jkick2": {
+   "pose": 623,
+   "hurt": "jump",
+   "attack": true
+  },
+  "cast_a": {
+   "pose": 624,
+   "hurt": "stand"
+  },
+  "dash_a": {
+   "pose": 635,
+   "hurt": "stand",
+   "attack": true,
+   "reach": 4
+  },
+  "dash_b": {
+   "pose": 636,
+   "hurt": "stand",
+   "attack": true,
+   "reach": 4
+  },
+  "dash_end": {
+   "pose": 626,
+   "hurt": "stand"
+  },
+  "coil": {
+   "pose": 627,
+   "hurt": "crouch"
+  },
+  "jack_up": {
+   "pose": 628,
+   "hurt": "stand",
+   "hit": [
+    -6,
+    34,
+    22,
+    22
+   ]
+  },
+  "rise": {
+   "pose": 637,
+   "hurt": "jump",
+   "hit": [
+    -10,
+    30,
+    26,
+    30
+   ]
+  },
+  "horn_a": {
+   "pose": 631,
+   "hurt": "stand"
+  },
+  "horn": {
+   "pose": 633,
+   "hurt": "stand",
+   "hit": [
+    -32,
+    8,
+    64,
+    34
+   ]
+  },
+  "horn_back": {
+   "pose": 633,
+   "hurt": "stand",
+   "hit": [
+    -32,
+    8,
+    64,
+    34
+   ],
+   "flip": true
+  },
+  "horn_end": {
+   "pose": 634,
+   "hurt": "stand"
+  },
+  "hit_air": {
+   "pose": 690,
+   "hurt": "stand",
+   "center": true
+  },
+  "down": {
+   "pose": 691,
+   "hurt": "stand",
+   "center": true
+  },
+  "getup": {
+   "pose": 692,
+   "hurt": "stand",
+   "center": true
+  },
+  "win_a": {
+   "pose": 693,
+   "hurt": "stand",
+   "feet": true
+  },
+  "win_b": {
+   "pose": 694,
+   "hurt": "stand",
+   "feet": true
+  }
+ },
+ "moves": {
+  "punch_weak": {
+   "input": {
+    "button": "A",
+    "strength": "weak",
+    "stance": "stand"
+   },
+   "damage": 5,
+   "steps": [
+    [
+     "idle",
+     3
+    ],
+    [
+     "punch",
+     5
+    ],
+    [
+     "idle",
+     4
+    ]
+   ]
+  },
+  "punch_strong": {
+   "input": {
+    "button": "A",
+    "strength": "strong",
+    "stance": "stand"
+   },
+   "damage": 10,
+   "steps": [
+    [
+     "windup",
+     6
+    ],
+    [
+     "punch",
+     9
+    ],
+    [
+     "idle",
+     10
+    ]
+   ]
+  },
+  "kick_weak": {
+   "input": {
+    "button": "B",
+    "strength": "weak",
+    "stance": "stand"
+   },
+   "damage": 7,
+   "steps": [
+    [
+     "knee",
+     4
+    ],
+    [
+     "kick",
+     6
+    ],
+    [
+     "knee",
+     6
+    ]
+   ]
+  },
+  "kick_strong": {
+   "input": {
+    "button": "B",
+    "strength": "strong",
+    "stance": "stand"
+   },
+   "damage": 13,
+   "steps": [
+    [
+     "knee",
+     7
+    ],
+    [
+     "kick_high",
+     12
+    ],
+    [
+     "knee",
+     12
+    ]
+   ]
+  },
+  "cpunch_weak": {
+   "input": {
+    "button": "A",
+    "strength": "weak",
+    "stance": "crouch"
+   },
+   "damage": 4,
+   "steps": [
+    [
+     "crouch",
+     3
+    ],
+    [
+     "cpunch",
+     5
+    ],
+    [
+     "crouch",
+     4
+    ]
+   ]
+  },
+  "cpunch_strong": {
+   "input": {
+    "button": "A",
+    "strength": "strong",
+    "stance": "crouch"
+   },
+   "damage": 9,
+   "steps": [
+    [
+     "crouch",
+     5
+    ],
+    [
+     "cpunch",
+     9
+    ],
+    [
+     "crouch",
+     9
+    ]
+   ]
+  },
+  "ckick_weak": {
+   "input": {
+    "button": "B",
+    "strength": "weak",
+    "stance": "crouch"
+   },
+   "damage": 6,
+   "steps": [
+    [
+     "crouch",
+     3
+    ],
+    [
+     "ckick",
+     6
+    ],
+    [
+     "crouch",
+     6
+    ]
+   ]
+  },
+  "ckick_strong": {
+   "input": {
+    "button": "B",
+    "strength": "strong",
+    "stance": "crouch"
+   },
+   "damage": 12,
+   "steps": [
+    [
+     "crouch",
+     6
+    ],
+    [
+     "sweep",
+     11
+    ],
+    [
+     "crouch",
+     12
+    ]
+   ]
+  },
+  "jpunch_weak": {
+   "input": {
+    "button": "A",
+    "strength": "weak",
+    "stance": "jump"
+   },
+   "damage": 6,
+   "steps": [
+    [
+     "jpunch",
+     20
+    ]
+   ]
+  },
+  "jpunch_strong": {
+   "input": {
+    "button": "A",
+    "strength": "strong",
+    "stance": "jump"
+   },
+   "damage": 11,
+   "steps": [
+    [
+     "jpunch2",
+     24
+    ]
+   ]
+  },
+  "jkick_weak": {
+   "input": {
+    "button": "B",
+    "strength": "weak",
+    "stance": "jump"
+   },
+   "damage": 8,
+   "steps": [
+    [
+     "jkick",
+     20
+    ]
+   ]
+  },
+  "jkick_strong": {
+   "input": {
+    "button": "B",
+    "strength": "strong",
+    "stance": "jump"
+   },
+   "damage": 13,
+   "steps": [
+    [
+     "jkick2",
+     24
+    ]
+   ]
+  },
+  "roll_weak": {
+   "input": {
+    "button": "A",
+    "strength": "weak",
+    "motion": "charge_b_f"
+   },
+   "damage": 12,
+   "steps": [
+    [
+     "cast_a",
+     6
+    ],
+    [
+     "dash_a",
+     6
+    ],
+    [
+     "dash_b",
+     6
+    ],
+    [
+     "dash_a",
+     6
+    ],
+    [
+     "dash_b",
+     6
+    ],
+    [
+     "dash_a",
+     6
+    ],
+    [
+     "dash_b",
+     6
+    ],
+    [
+     "dash_a",
+     6
+    ],
+    [
+     "dash_b",
+     6
+    ],
+    [
+     "dash_a",
+     6
+    ],
+    [
+     "dash_b",
+     6
+    ],
+    [
+     "dash_a",
+     6
+    ],
+    [
+     "dash_b",
+     6
+    ],
+    [
+     "dash_end",
+     14
+    ]
+   ],
+   "flight": {
+    "from": 1,
+    "vx": 3.5,
+    "height": 1,
+    "until": 13
+   }
+  },
+  "roll_strong": {
+   "input": {
+    "button": "A",
+    "strength": "strong",
+    "motion": "charge_b_f"
+   },
+   "damage": 16,
+   "steps": [
+    [
+     "cast_a",
+     6
+    ],
+    [
+     "dash_a",
+     6
+    ],
+    [
+     "dash_b",
+     6
+    ],
+    [
+     "dash_a",
+     6
+    ],
+    [
+     "dash_b",
+     6
+    ],
+    [
+     "dash_a",
+     6
+    ],
+    [
+     "dash_b",
+     6
+    ],
+    [
+     "dash_a",
+     6
+    ],
+    [
+     "dash_b",
+     6
+    ],
+    [
+     "dash_a",
+     6
+    ],
+    [
+     "dash_b",
+     6
+    ],
+    [
+     "dash_end",
+     14
+    ]
+   ],
+   "flight": {
+    "from": 1,
+    "vx": 4.5,
+    "height": 1,
+    "until": 11
+   }
+  },
+  "jack_weak": {
+   "input": {
+    "button": "B",
+    "strength": "weak",
+    "motion": "charge_d_u"
+   },
+   "damage": 14,
+   "steps": [
+    [
+     "coil",
+     4
+    ],
+    [
+     "jack_up",
+     5
+    ],
+    [
+     "rise",
+     14
+    ],
+    [
+     "jump",
+     255
+    ],
+    [
+     "crouch",
+     14
+    ]
+   ],
+   "flight": {
+    "from": 1,
+    "vx": 0.5,
+    "vy": 3.25
+   }
+  },
+  "jack_strong": {
+   "input": {
+    "button": "B",
+    "strength": "strong",
+    "motion": "charge_d_u"
+   },
+   "damage": 19,
+   "steps": [
+    [
+     "coil",
+     4
+    ],
+    [
+     "jack_up",
+     5
+    ],
+    [
+     "rise",
+     14
+    ],
+    [
+     "jump",
+     255
+    ],
+    [
+     "crouch",
+     14
+    ]
+   ],
+   "flight": {
+    "from": 1,
+    "vx": 0.75,
+    "vy": 4.25
+   }
+  },
+  "horn_weak": {
+   "input": {
+    "button": "A",
+    "strength": "weak",
+    "motion": "mash"
+   },
+   "damage": 12,
+   "steps": [
+    [
+     "horn_a",
+     4
+    ],
+    [
+     "horn",
+     6
+    ],
+    [
+     "horn_back",
+     6
+    ],
+    [
+     "horn",
+     6
+    ],
+    [
+     "horn_back",
+     6
+    ],
+    [
+     "horn_end",
+     10
+    ]
+   ]
+  },
+  "horn_strong": {
+   "input": {
+    "button": "A",
+    "strength": "strong",
+    "motion": "mash"
+   },
+   "damage": 15,
+   "steps": [
+    [
+     "horn_a",
+     4
+    ],
+    [
+     "horn",
+     6
+    ],
+    [
+     "horn_back",
+     6
+    ],
+    [
+     "horn",
+     6
+    ],
+    [
+     "horn_back",
+     6
+    ],
+    [
+     "horn_end",
+     10
+    ]
+   ]
+  }
+ }
+}

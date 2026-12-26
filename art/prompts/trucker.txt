@@ -1,0 +1,99 @@
+I need sprite sheets for an original fighter in a retro 8-bit fighting game.
+Do not base the design or moves on any character from an existing game.
+
+CHARACTER: Trucker. Big, broad-shouldered man with a full dark brown beard, red cap with a white
+front, sleeveless blue denim vest over a white T-shirt, blue jeans, brown work boots.
+Colours: skin, denim blue, white, plus the red of the cap. Rough bar-fight style: haymakers,
+shoulder charges, stomping kicks. Keep him no wider than 3/4 of his height.
+
+BACKGROUND AND SIZE (important)
+- The background of every image is plain solid magenta (#FF00FF). Not black,
+  not white, not transparent, not a checkerboard.
+- Every pose, on every image, is drawn at the same pixel scale. On a
+  1536x1024 image the standing figure is about 170 px tall.
+- Never enlarge the figures to fill empty space. If an image has few poses,
+  leave the rest of it magenta.
+- In every image after the first, start with the two idle frames on the left
+  (the normal stance, then breathing out), at the same size as before.
+
+STYLE
+- Pixel art with flat colours. No gradients, shading blur, glow or shadows.
+- A dark outline plus only 2 or 3 main colours (skin, clothing, one accent).
+- No floor, scenery, borders or divider lines.
+- Full body, side view, ALWAYS FACING RIGHT, including when walking backward
+  or blocking.
+- Same character, outfit colours and proportions in every pose.
+- In each row, feet rest on the same baseline.
+- Wide empty space between poses. Nothing may overlap or touch.
+- Exactly ONE character in each pose, never a second copy of them.
+- Draw every pose listed, as its own separate figure: I will not invent
+  missing frames. Count the poses in each row before answering.
+- In a rising or jumping attack, the character is clearly off the ground.
+- In every kick pose a leg is striking, and in every punch pose an arm is.
+  A raised knee alone does not count as a kick.
+- Keep stances compact: a standing pose is no wider than 3/4 of its height.
+- Short text labels above each row, well clear of the figures.
+
+PROPORTIONS AND SIZE (very important)
+The attached picture has my character's portrait on the left, which shows ONLY
+the face, hair and clothes. To its right are two finished sprites of other
+characters from my game. Copy their body proportions, pixel size, outline and
+level of detail: a normal-sized head (the whole body is about 4 heads tall),
+long legs, not chibi, not super-deformed, no big head. A standing pose must be
+about as tall as those samples. Do NOT copy their clothes, hair, colours or
+faces, and do not include them in your image.
+
+SHEET 1: movement
+- Idle fighting stance (2): the normal stance, and the same stance breathing
+  out, with knees slightly bent, shoulders and fists a little lower
+- Walk forward cycle (4)
+- Walk backward cycle (4), still facing right
+- Crouch (1), clearly low: about 2/3 of the standing height
+- Jump, in the air (1)
+- Block standing (1) and block crouching (1)
+
+SHEET 2: normal attacks
+- Standing punch: wind-up, arm fully extended (2)
+- Standing short kick: leg extended forward at waist height (1)
+- Standing strong kick: knee raised, then high kick (2)
+- Crouching punch (1)
+- Crouching short kick: staying low, one foot jabbing forward (1)
+- Crouching long sweep (1)
+- Jumping punch: weak, strong (2)
+- Jumping short kick: knee bent, foot striking forward and down (1)
+- Jumping strong kick: leg fully extended (1)
+
+SHEET 3: special attacks
+Draw exactly these three, each as 4 poses: wind-up, start, peak and
+recovery.
+What the 4 poses of a special attack must show:
+- Thrown attack: wind-up, arm swinging, release with the arm fully extended,
+  recovery.
+- Rising attack: crouched wind-up, take-off, peak CLEARLY OFF THE GROUND with
+  the strike or weapon extended, falling.
+- Travelling attack: wind-up, TWO different steps of the attack in motion (not
+  a standing pose), recovery.
+- Repeated strikes or a blast on the spot: wind-up, two different frames at
+  full extension, recovery.
+A) Tyre Roll: crouches behind a big truck tyre and charges forward with it
+B) Jack Lift: crouches, then drives upward with a car jack held overhead
+C) Air Horn: braces with a hand-held air horn and blasts it (draw the round
+   sound wave apart)
+- At the peak, the striking limb or weapon is clearly extended.
+- Draw the body complete and unobstructed. Do NOT draw motion lines,
+  swirls, trails or long ropes over or around the character.
+- Draw thrown objects and blast waves separately from the body: 2 animation
+  frames, small and simple, at most one third of the character's height.
+- These moves are original: do not imitate the poses of any existing
+  fighting-game character.
+
+SHEET 4: reactions
+- Hit standing (1), hit crouching (1)
+- Knocked into the air (1), lying down (1), getting up (1)
+- Victory pose (2)
+
+Use sheet 1 as the reference for all the others.
+
+HOW TO DELIVER (this replaces anything above that asks for separate images)
+- Put all four sheets as four rows in ONE image.
+- Before answering, count the poses in each row against the lists above.

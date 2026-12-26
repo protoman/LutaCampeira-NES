@@ -1,0 +1,26 @@
+I need a few extra poses for a character in my retro 8-bit fighting game. The attached
+picture is the finished sprite sheet of this character. Draw the SAME character: same
+face, hair, clothes, colours, body proportions, outline, pixel size and level of detail.
+It is already an original character of mine; do not redesign it.
+
+CHARACTER: Cosplayer. Long black hair with a red bow, white and navy school-style uniform, red scarf, blue skirt, white socks, brown shoes.
+
+BACKGROUND AND SIZE (important)
+- Plain solid magenta background (#FF00FF). Not black, white, transparent or checkerboard.
+- One image, all poses at the same pixel scale. On a 1536x1024 image the standing figure
+  is about 170 px tall. Do not enlarge the figures to fill empty space.
+
+STYLE
+- Pixel art, flat colours, dark outline. No gradients, glow or shadows.
+- No floor, scenery, borders, divider lines or motion lines.
+- Side view, ALWAYS FACING RIGHT. Wide empty space between poses; nothing may touch.
+- Exactly one character in each pose. Draw every pose listed as its own figure.
+
+POSES: draw exactly these 2, left to right. Write each pose's number in small text
+under it, not touching the figure.
+1. Idle fighting stance
+2. Idle breathing out: the same stance with knees slightly more bent, shoulders, head and
+   fists a little lower, and arms and legs shifted slightly. The feet stay where they are.
+   The change must be visible but small.
+
+Before answering, check that all numbers from 1 to 2 are there, once each.
