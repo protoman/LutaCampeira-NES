@@ -56,6 +56,7 @@
   ]
  },
  "spy": {
+  "art": "art/prompts/endings/spy.png",
   "text": [
    ["HUANG CHARMED THE RIGHT MAN AT THE",
     "RIGHT TIME, AND THE CHIP WAS HERS."],
@@ -64,6 +65,7 @@
   ]
  },
  "billionaire": {
+  "art": "art/prompts/endings/billionaire.png",
   "text": [
    ["MOSCA LOST EVERY LAST COIN.",
     "ONLY ONE PERSON CAN HELP HIM NOW."],
