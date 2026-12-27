@@ -6,7 +6,7 @@ import numpy as np
 from pathlib import Path
 from PIL import Image
 
-FIRST_BANK = 57                  # 4 KB tile banks 57..59
+FIRST_BANK = 48                  # 4 KB tile banks 48..50
 
 FONT = {k: v.split() for k, v in {
  "A": "01110 10001 10001 11111 10001 10001 10001", "D": "11110 10001 10001 10001 10001 10001 11110",

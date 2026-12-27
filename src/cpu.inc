@@ -100,15 +100,14 @@ rest_frames:  .byte 34, 28,  22,  17,  12,   8,   4,   2
   lda ticks
   ora #1
   sta seed
-  lda beaten         ; level = how many are beaten
-  ldy #0
-  ldx #8
+  ldy #0             ; level = how many are beaten
+  ldx #NUM_CHARS-1
 count:
-  lsr a
-  bcc :+
+  lda beaten,x
+  beq :+
   iny
 : dex
-  bne count
+  bpl count
   cpy #7
   bcc :+
   ldy #7

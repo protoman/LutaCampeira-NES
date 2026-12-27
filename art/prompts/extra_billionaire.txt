@@ -1,0 +1,39 @@
+I am attaching two pictures.
+PICTURE 1 is the sprite sheet you made for my original boss character. It is the
+character to draw: same face, hair, clothes, colours, proportions, pixel size
+and outline.
+PICTURE 2 is a pose diagram made of numbered stick figures. It shows the exact
+body position of each pose I need. In it, the head's red line is the way the
+face points, the dark blue limbs are the ones nearest the viewer and the grey
+limbs are the far ones.
+The light blue line is a blade of blue energy coming out of the ray pistol,
+straight and thin, about as long as the arm, used like a long claw. Draw it
+clearly, the same length, in every pose that has it.
+
+Draw the character in each position of picture 2, with the same number. Follow
+the diagram's angles closely, even when the body is horizontal or upside down.
+Do NOT replace a pose with a punch, a raised fist or a fighting stance that the
+diagram does not show. Do NOT draw stick figures.
+
+BACKGROUND AND SIZE
+- Plain solid magenta (#FF00FF) background. No floor, scenery, borders or lines.
+- Same pixel scale as picture 1: do not enlarge the figures to fill the image.
+- Side view, moving to the RIGHT. Wide empty space between poses.
+- Pixel art with flat colours, no blur or glow.
+
+POSES: exactly these 10, in two rows of five, each with its number in small text under it.
+
+1. Idle fighting stance, copied from pose 1 of picture 1 (size reference)
+2. End of the rolling attack: low lunge, blade stabbing straight forward
+3. Springing high and backward
+4. Top of the leap: curled, knees tucked, turning to aim down
+5. Diving diagonally down and forward at 45 degrees, head first, body in one
+   straight line, blade arm extended ahead
+6. Landing low on one knee, blade forward
+7. Low crouch, blade held back
+8. Backward flip begins: one leg kicks high, body tips back, blade sweeps up
+9. Upside down in the backward somersault, legs spread, blade forward
+10. Landing low, blade arm out in front
+
+Before answering, compare every pose with the same number in picture 2 and
+redraw any that does not match.

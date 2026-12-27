@@ -4,10 +4,10 @@ import json
 from pathlib import Path
 from PIL import Image, ImageDraw
 
-FIGHTERS = [json.loads(Path(f"data/fighters/{n}.json").read_text()) for n in ("kwon", "gaucho", "cosplayer", "capoeira", "indigena", "trucker", "spy", "fighter")]
+FIGHTERS = [json.loads(Path(f"data/fighters/{n}.json").read_text()) for n in ("kwon", "gaucho", "cosplayer", "capoeira", "indigena", "trucker", "spy", "fighter", "president", "billionaire", "puton")]
 BANK_SIZE = 64                  # 8x16 sprites in one 2 KB bank
 FIRST_BANK = 128                # sprite banks start after 256 KB of background tiles
-SPRITE_BYTES = 131072
+SPRITE_BYTES = 262144        # banks 128..255
 VALUE = {(0, 0, 0): 1, (0, 152, 0): 2, (248, 184, 120): 3, (248, 248, 248): 4,
          (128, 16, 0): 2, (252, 216, 168): 3,
          (252, 168, 100): 2, (240, 240, 240): 3, (216, 40, 0): 4, (0, 168, 0): 5, (188, 188, 188): 6}   # the cut fighters'
@@ -133,7 +133,8 @@ def bolas(turn):
 for turn in (0, 1):
     bpx = bolas(turn)
     banks[0] += [tile(bpx, 0, 0, BODY), tile(bpx, 8, 0, BODY)]
-CUT = {n: json.loads(Path(f"art/poses/{n}.json").read_text()) for n in ("cosplayer", "capoeira", "indigena", "trucker", "spy", "fighter")}
+CUT = {n: json.loads(Path(f"art/poses/{n}.json").read_text())
+       for n in ("cosplayer", "capoeira", "indigena", "trucker", "spy", "fighter", "president", "billionaire", "puton")}
 for orb in [o for c in CUT.values() for o in c["orbs"]]:
     opx = {(x, y): orb[y][x] for x in range(16) for y in range(16)}
     banks[0] += [tile(opx, 0, 0, BODY), tile(opx, 8, 0, BODY)]
@@ -290,13 +291,16 @@ for axis in ("vx", "vy"):
     table(f"fly_{axis}h", [int(f.get(axis, 0) * 256) >> 8 for f in fl])
 table("proj_tiles", [1, 3, 1, 3, 13, 15, 17, 19, 21, 23, 25, 27,
                      29, 31, 33, 35, 37, 39, 41, 43,
-                     1, 3, 1, 3, 45, 47, 49, 51, 53, 55, 57, 59])   # slot 2 = $1000: odd tile numbers
+                     1, 3, 1, 3, 45, 47, 49, 51, 53, 55, 57, 59]
+                     + [1, 3] * 6)       # the bosses throw nothing   # slot 2 = $1000: odd tile numbers
 for c, info in enumerate(infos):   # hurt x y w h, hit x y w h, bank, sprite list
     for i, e in enumerate(info):
         table(f"info{c}" if not i else f"info{c}_{i}",
               e["hurt"] + e["hit"] + [e["bank"], f"<meta{c}_{i}", f">meta{c}_{i}"])
-data_lines, out = out, []               # the sprite lists live in their own bank
+data_lines, out = out, []               # the sprite lists live in their own banks
 for c, info in enumerate(infos):
+    if c in (0, 8):                     # main.s maps the second bank from the first boss on
+        out.append(f'.segment "{"META2" if c else "META"}"')
     for i, e in enumerate(info):
         table(f"meta{c}_{i}", [len(e["meta"])] + [v for p in e["meta"] for v in p])
 Path("build/meta.inc").write_text("\n".join(out) + "\n")

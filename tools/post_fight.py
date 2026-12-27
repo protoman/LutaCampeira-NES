@@ -7,8 +7,8 @@ import numpy as np
 from pathlib import Path
 from PIL import Image, ImageDraw
 
-FIRST_BANK, COLS, ROWS = 32, 14, 24         # 4 KB tile banks 32..52
-CHR_BYTES = 86016
+FIRST_BANK, COLS, ROWS = 0, 14, 24          # 4 KB tile banks from 0, with $5130 = 2
+CHR_BYTES = 131072
 
 FONT = {k: v.split() for k, v in {
  "A": "01110 10001 10001 11111 10001 10001 10001", "B": "11110 10001 11110 10001 10001 10001 11110",
@@ -48,6 +48,7 @@ CAPTIONS = [("TAEKWON", "WINS!", ["YOU ARE THE", "CHAMPION!"]),
             ("RODRIGO", "LOSES...", ["VOLTE MAIS", "FORTE!"]),
             ] + [(n, v, l) for n in ("COSPLAYER", "CAPOEIRA", "POTIRA", "TRUCKER", "HUANG")
                  for v, l in (("WINS!", ["YOU ARE THE", "CHAMPION!"]), ("LOSES...", ["BETTER LUCK", "NEXT TIME!"]))]
+BOSSES = [("PRESIDENT", 48), ("BILLIONAIRE", 563), ("PUTON", 1057)]     # and their portraits' x
 CAPTIONS += [("FIGHTER", "WINS!", ["YOU ARE THE", "CHAMPION!"]), ("FIGHTER", "LOSES...", ["BETTER LUCK", "NEXT TIME!"])]
 MINE = [(18,99,250,376), (272,99,503,376)]    # Fighter, in win_loose_poses.png
 # portraits in art/sprites/win_loose_poses.png, win then lose, in the same order
@@ -55,12 +56,17 @@ FACES = [(1040,99,1267,376), (1293,99,1515,376), (533,539,757,804), (782,539,100
          (1043,539,1267,804), (1293,539,1515,804)]
 # art/wine_loose_trucker_spy.png, top row: the same order
 NEW = [(33,33,367,440), (412,33,747,440), (793,33,1133,440), (1176,33,1510,440)]
+CAPTIONS += [(n, v, l) for n, _ in BOSSES
+             for v, l in (("WINS!", ["YOU ARE THE", "CHAMPION!"]), ("LOSES...", ["BETTER LUCK", "NEXT TIME!"]))]
 cards = []
 for n, (name, verdict, lines) in enumerate(CAPTIONS):
     im = Image.new("RGB", (COLS * 8, ROWS * 8))
     d = ImageDraw.Draw(im)
     d.rectangle([0, 0, 111, 127], fill=(252, 252, 252))
-    if name == "FIGHTER":
+    if name in dict(BOSSES):      # no victory or defeat art yet: the portrait does for both
+        x = dict(BOSSES)[name]
+        face = Image.open("art/backgrounds/villains.png").convert("RGB").crop((x, 340, x + 430, 752))
+    elif name == "FIGHTER":
         face = Image.open("art/sprites/win_loose_poses.png").convert("RGB").crop(MINE[n % 2])
     elif n < len(BOXES):
         x0, x1 = BOXES[n]

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Concept art -> 400 px stages for MMC5 extended attributes, one per fighter.
 Writes build/stage_<name>_{chr,nt,ex}.bin, build/stages.inc and art/<name>_stage_preview.png."""
-import collections, itertools
+import collections, itertools, json
 from pathlib import Path
 import numpy as np
 from scipy.ndimage import grey_closing, label, uniform_filter
@@ -53,6 +53,17 @@ def gaucho():
     wide.paste(art.crop((650, 330, 790, 382)), (2040, 300))
     return to_screen(wide, 400), [[0x0F,0x02,0x12,0x30],[0x0F,0x1A,0x2A,0x12],
                                   [0x0F,0x28,0x16,0x27],[0x0F,0x17,0x37,0x1A]]
+
+BOSS_STAGES = ("president", "billionaire", "puton")
+
+def boss(name):
+    """2:1 art: scaled to the stage's width and shown whole below the health bars."""
+    art = Image.open(f"art/backgrounds/clean/{name}.png").convert("RGB")
+    small = ImageEnhance.Color(art).enhance(1.6).resize((400, 200), Image.BOX)
+    screen = Image.new("RGB", (400, 240), small.getpixel((200, 1)))
+    screen.paste(small, (0, 32))
+    screen.paste(small.crop((0, 192, 400, 200)), (0, 232))
+    return screen
 
 def avenue(name):
     """The wide art in art/backgrounds: its middle, with the fighters' feet on the floor."""
@@ -139,7 +150,7 @@ def choose_palettes(full):
 # the city's palettes were picked by hand: automatic ones turn its road orange
 BY_HAND = {"fighter": [[0x0F,0x12,0x21,0x30],[0x0F,0x08,0x1A,0x2A],[0x0F,0x08,0x16,0x28],[0x0F,0x00,0x10,0x37]],
            # spy: palette 1 is for the people, so that their clothes stay apart from their skin
-           "spy": [[0x0F,0x00,0x10,0x30],[0x0F,0x00,0x27,0x1C],[0x0F,0x07,0x16,0x28],[0x0F,0x07,0x00,0x1C]]}
+           "spy": [[0x0F,0x00,0x10,0x30],[0x0F,0x00,0x27,0x21],[0x0F,0x07,0x16,0x28],[0x0F,0x0C,0x00,0x21]]}
 
 def road(tx, ty, idx):
     """The city's road, drawn by rule instead of converted: tan only in the lane lines, a
@@ -209,16 +220,53 @@ def mend_clouds(art, full):
                 new.append(1 if y < 80 or y < 96 and not (x + y) & 1 else 2)
         art[tx, ty] = (0, tuple(new))
 
+def office(full):
+    """The spy's office has no red above its floor: the metal beams are grey and dark blue-grey,
+    and what was teal is light blue."""
+    a = np.array(full).astype(int)
+    r, g, b = a[..., 0].copy(), a[..., 1].copy(), a[..., 2].copy()
+    y = np.arange(240)[:, None]
+    red = (y < 130) & (r > 70) & (r > g * 1.6) & (r > b * 1.4)
+    a[red & (r >= 150)] = (117, 117, 117)
+    a[red & (r < 150)] = (0, 64, 88)
+    a[(y < 186) & (g > r * 1.5) & (b > r * 1.5) & (g > 90) & (b > g * .85) & (b < g * 1.5)] = (60, 188, 252)
+    green = (y < 186) & (g > r * 1.15) & (g > b * 1.18) & (g > 60)    # plants, map, radar
+    a[green & (g >= 105)] = NES[0x1A]
+    a[green & (g < 105)] = (0, 0, 0)          # the dark half, so that leaves and rings show
+    return Image.fromarray(a.astype(np.uint8))
+
+def floor(tx, ty, colours):
+    """The spy's floor, drawn by rule instead of converted: its tile lines came out crooked.
+    From the top: a grey and white checker, plain grey, a black and grey checker, with black
+    tile lines over them: three across, and others fanning out from (200, 126). Colour set 1
+    is used: 0 black, 1 grey, 2 light grey, 3 white."""
+    idx = []
+    for i, colour in enumerate(colours):
+        x, y = tx * 8 + i % 8, ty * 8 + i // 8
+        if y < 187:                               # the foot of the wall stays as converted
+            idx.append({0x0F: 0, 0x10: 2, 0x30: 3}.get(colour, 1))
+        elif (y >= 232                            # never shown: NTSC screens stop at line 231
+              or y in (193, 203, 216)
+              or any(0 <= x - (200 + k * (y - 126) // 2) < max(1, abs(k) // 2 + abs(k) % 2)
+                     for k in range(-7, 8))):    # as wide as the line moves in one row: no gaps
+            idx.append(0)
+        else:                                     # of 45 lines: 30%, 40%, 30%
+            other = 3 if y < 201 else 0 if y >= 218 else 1
+            idx.append(other if (x + y) & 1 else 1)
+    return idx
+
 def drawn(name):
-    full = avenue(name)
+    full = boss(name) if name in BOSS_STAGES else avenue(name)
+    if name == "spy":
+        full = office(full)
     return full, BY_HAND.get(name) or choose_palettes(full)
 
 STAGES = (("korea", korea), ("gaucho", gaucho)) + tuple(      # in the order of the fighters
-    (n, lambda n=n: drawn(n)) for n in ("cosplayer", "capoeira", "indigena", "trucker", "spy", "fighter"))
+    (n, lambda n=n: drawn(n)) for n in ("cosplayer", "capoeira", "indigena", "trucker", "spy", "fighter") + BOSS_STAGES)
 WIDTH = 400
 # Colour set 3 belongs to the bars. On these stages the game rewrites it in the black strip under
 # them, so the scenery below gets three colours of its own.
-BELOW = {"fighter": [0x0F, 0x0C, 0x00, 0x10]}
+BELOW = {"fighter": [0x0F, 0x0C, 0x00, 0x10], "cosplayer": [0x0F, 0x00, 0x16, 0x17], "spy": [0x0F, 0x0C, 0x21, 0x1A]}
 CITY_TRUNKS = (5, 12, 18, 19, 34, 35, 41, 42, 48, 49)    # squares below the tree crowns
 LIMIT = 1024                        # tiles per stage: four 4 KB banks
 
@@ -298,11 +346,11 @@ def wrong_squares(full, pals):
     return int((~np.any(fits, axis=0)).sum())
 
 # colour sets fixed by hand for a painted stage, so that what goes with what is known
-PAINT_SETS = {"cosplayer": [[0x0F,0x21,0x30,0x35], [0x0F,0x21,0x1A,0x0A], [0x0F,0x17,0x16,0x28], [0x0F,0x00,0x10,0x37]],
+PAINT_SETS = {"cosplayer": [[0x0F,0x00,0x10,0x37], [0x0F,0x21,0x1A,0x0A], [0x0F,0x17,0x16,0x28], [0x0F,0x21,0x30,0x37]],
               "indigena": [[0x0F,0x21,0x31,0x30], [0x0F,0x21,0x1A,0x0A], [0x0F,0x07,0x16,0x28], [0x0F,0x07,0x17,0x27]],
               "trucker": [[0x0F,0x21,0x31,0x30], [0x0F,0x00,0x10,0x30], [0x0F,0x17,0x16,0x28], [0x0F,0x07,0x00,0x27]],
               "capoeira": [[0x0F,0x21,0x31,0x37], [0x0F,0x21,0x2A,0x0A], [0x0F,0x08,0x16,0x28], [0x0F,0x17,0x27,0x37]],
-              "fighter": BY_HAND["fighter"]}
+              "fighter": BY_HAND["fighter"], "spy": BY_HAND["spy"]}
 
 def repainted(path, pals):
     """A hand-repainted stage (400x240, or a whole multiple): keep the old palettes unless
@@ -357,16 +405,29 @@ TABLE = dict(NES)
 
 data, pals, bars = [], [], []
 splits, above, below = [], [], []
+shared = {}                     # what the stage editor needs to know about each stage
 edited = set()
 for number, (name, draw) in enumerate(STAGES):
     NES.update(TABLE if name in OLD_LOOK else SEEN)    # new art is converted by screen colours
     full, PALS = draw()
     mine = Path(f"art/redraw/{name}.png")
+    custom = Path(f"art/redraw/{name}.json")      # colour sets saved by the stage editor
+    custom = json.loads(custom.read_text()) if custom.exists() else None
+    if custom:
+        for c in (c for colours in custom["sets"] for c in colours):
+            if c not in NES:
+                NES[c] = SEEN[c] = FCEUX[c]
     if mine.exists():
         full, PALS = repainted(mine, PALS)
     PALS = PAINT_SETS.get(name, PALS)    # the same before and after you paint
     assert full.width == WIDTH
     HUD = PALS[2]
+    if custom:
+        mineset = [[0x0F] + colours for colours in custom["sets"]]
+        PALS = mineset[:2] + [HUD] + mineset[3:]
+        BELOW.pop(name, None)
+        if custom["split"]:
+            BELOW[name] = mineset[2]
     if name in BELOW:
         PALS = PALS[:2] + [BELOW[name]] + PALS[3:]
     BAR_FULL = HUD.index(0x28)           # which colour of palette 2 is the health bar's yellow
@@ -389,7 +450,7 @@ for number, (name, draw) in enumerate(STAGES):
             if name == "spy" and 17 <= ty <= 23 and sum(
                     (r > 150 and r > g * 1.15 and g > b) or (g > r * 2 and b > r * 2) for r, g, b in px) >= 3:
                 allowed = [1]
-            if name in BELOW and sum(b > 150 and b > r * 1.5 for r, g, b in px) >= 4:
+            if name == "fighter" and sum(b > 150 and b > r * 1.5 for r, g, b in px) >= 4:
                 allowed = [k for k in allowed if k != 2]    # no grey boxes in the sky
             if mine.exists():              # you painted it: no corrections of mine
                 allowed = range(len(PALS))
@@ -416,6 +477,8 @@ for number, (name, draw) in enumerate(STAGES):
                     best = (err, k, idx)
             if name == "fighter" and not mine.exists() and ty >= 24:
                 best = (best[0], best[1], road(tx, ty, best[2]))
+            if name == "spy" and not mine.exists() and ty >= 23:
+                best = (best[0], 0, floor(tx, ty, [PALS[best[1]][i] for i in best[2]]))
             art[tx, ty] = (best[1], tuple(best[2]))
 
     if name == "fighter" and not mine.exists():
@@ -431,6 +494,9 @@ for number, (name, draw) in enumerate(STAGES):
         np.fill_diagonal(apart, np.inf)
         weight = np.array([count[t] for t in wanted], float)
         weight[:len(hud_tiles)] = np.inf
+        if name == "cosplayer":    # a stray colour shows badly in the open sky: merge lower down
+            sky = {idx for (tx, ty), (k, idx) in art.items() if ty < 10}
+            weight[[t in sky for t in wanted]] = np.inf
         alive, twin = np.ones(len(wanted), bool), {}
         for _ in range(len(wanted) - LIMIT):
             near = apart.argmin(1)
@@ -471,6 +537,7 @@ for number, (name, draw) in enumerate(STAGES):
              f"stage{number}_hi: .byte " + ",".join(f">(stage{number}_ex+{c*26})" for c in range(cols))]
     pals.append(",".join(str(c) for p in PALS[:2] + [HUD] + PALS[3:] for c in p))
     splits.append(int(name in BELOW))
+    shared[name] = {"sets": [q[1:] for q in PALS], "split": name in BELOW, "hud": HUD[1:], "bar": BAR_FULL}
     above.append(HUD[1:])
     below.append(PALS[2][1:])
     bars.append(str(BAR_FULL))
@@ -494,6 +561,8 @@ for number, (name, draw) in enumerate(STAGES):
         print(f"{name}: using your repaint, {len(bad)} tiles differ from it (art/redraw/{name}_problems.png)")
     print(f"{name}: {len(wanted)} stage tiles" + (f", cut to {LIMIT}" if len(wanted) > LIMIT else ""))
 
+Path("build/stage_colours.json").write_text(json.dumps({"colours": FCEUX, "stages": shared,
+                                                       "hud_tiles": [list(t) for t in hud_tiles]}))
 n = range(len(STAGES))
 Path("build/stages.inc").write_text(
     f"STAGE_COLS = {WIDTH // 8}\nCAM_MAX = {WIDTH - 256}\n" + "\n".join(data)

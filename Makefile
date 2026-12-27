@@ -17,14 +17,18 @@ art/poses/600.png: art/sprites/trucker.png art/sprites/trucker_002.png tools/cut
 	python3 tools/cut_fighter.py trucker
 art/poses/700.png: art/sprites/spy.png art/sprites/spy_002.png tools/cut_fighter.py
 	python3 tools/cut_fighter.py spy
-build/data.inc build/meta.inc build/sprites.bin &: data/fighters/fighter.json art/poses/800.png art/poses/190.png art/poses/290.png art/poses/345.png data/fighters/trucker.json data/fighters/spy.json art/poses/600.png art/poses/700.png data/fighters/kwon.json data/fighters/gaucho.json data/fighters/cosplayer.json data/fighters/capoeira.json data/fighters/indigena.json art/poses/200.png art/poses/300.png art/poses/400.png art/poses/500.png tools/build_assets.py tools/check.py art/poses/00.png
+build/data.inc build/meta.inc build/sprites.bin &: data/fighters/president.json data/fighters/billionaire.json data/fighters/puton.json art/poses/900.png art/poses/1000.png art/poses/1100.png data/fighters/fighter.json art/poses/800.png art/poses/190.png art/poses/290.png art/poses/345.png data/fighters/trucker.json data/fighters/spy.json art/poses/600.png art/poses/700.png data/fighters/kwon.json data/fighters/gaucho.json data/fighters/cosplayer.json data/fighters/capoeira.json data/fighters/indigena.json art/poses/200.png art/poses/300.png art/poses/400.png art/poses/500.png tools/build_assets.py tools/check.py art/poses/00.png
 	python3 tools/check.py
 	python3 tools/build_assets.py
-STAGES = korea gaucho cosplayer capoeira indigena trucker spy fighter
+art/poses/900.png art/poses/1000.png art/poses/1100.png &: art/sprites/president.png art/sprites/billionaire.png art/sprites/puton.png tools/cut_boss.py tools/cut_fighter.py
+	python3 tools/cut_boss.py
+art/backgrounds/clean/president.png art/backgrounds/clean/billionaire.png art/backgrounds/clean/puton.png &: art/backgrounds/president.png art/backgrounds/billionaire.png art/backgrounds/puton.png tools/clean_stages.py
+	python3 tools/clean_stages.py
+STAGES = korea gaucho cosplayer capoeira indigena trucker spy fighter president billionaire puton
 STAGE_OUT = build/stages.inc $(foreach s,$(STAGES),build/stage_$s_chr.bin build/stage_$s_nt.bin build/stage_$s_ex.bin)
-$(STAGE_OUT) &: art/concept_korean_fighter.png art/gaucho.png $(wildcard art/backgrounds/*.webp) $(wildcard art/redraw/*.png) tools/stage.py
+$(STAGE_OUT) &: art/backgrounds/clean/president.png art/backgrounds/clean/billionaire.png art/backgrounds/clean/puton.png art/concept_korean_fighter.png art/gaucho.png $(wildcard art/backgrounds/*.webp) $(wildcard art/redraw/*.png art/redraw/*.json) tools/stage.py
 	python3 tools/stage.py
-build/select.inc build/select_chr.bin build/select_nt.bin build/select_ex.bin &: art/player_select.png art/portraits/gaucho.png tools/select.py
+build/select.inc build/select_chr.bin build/select_nt.bin build/select_ex.bin &: art/player_select.png art/portraits/gaucho.png art/backgrounds/villains.png tools/select.py
 	python3 tools/select.py
 build/title.inc build/title_chr.bin build/title_nt.bin build/title_ex.bin &: art/start_screen.webp tools/title.py
 	python3 tools/title.py
@@ -35,7 +39,7 @@ build/music.inc: tools/midi_music.py tools/ftm_music.py $(wildcard art/music/mil
 $(ROM): build/music.inc src/player.inc src/cpu.inc
 art/poses/800.png: art/sprites/fighter.png tools/cut_fighter.py
 	python3 tools/cut_fighter.py fighter
-build/post.inc build/post_chr.bin build/post_ex.bin &: art/post_fight.png art/sprites/win_loose_poses.png art/wine_loose_trucker_spy.png tools/post_fight.py
+build/post.inc build/post_chr.bin build/post_ex.bin &: art/post_fight.png art/sprites/win_loose_poses.png art/wine_loose_trucker_spy.png art/backgrounds/villains.png tools/post_fight.py
 	python3 tools/post_fight.py
 $(ROM): build/post.inc build/post_chr.bin build/post_ex.bin
 $(ROM): build/meta.inc src/main.s src/sfx.inc src/mmc5.cfg build/data.inc build/sprites.bin $(STAGE_OUT)

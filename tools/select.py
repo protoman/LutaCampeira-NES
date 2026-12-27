@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""art/player_select.png -> the selection screen (MMC5 extended attributes, 16 KB of tiles).
+"""art/player_select.png and the bosses' art/backgrounds/villains.png -> the selection screen (MMC5 extended attributes, 16 KB of tiles).
 The mockup's art pixel is 6x6, so portraits are taken at exactly 1/6."""
 import itertools
 import numpy as np
 from pathlib import Path
 from PIL import Image, ImageDraw
 
-FIRST_BANK = 53                  # 4 KB tile banks 53..56
-CARD_W, CARD_H, CARD_X, CARD_Y = 58, 62, (3, 67, 131, 195), (52, 128)
+FIRST_BANK = 44                  # 4 KB tile banks 44..47
+CARD_W, CARD_H = 58, 46
+# three rows: eight fighters, then the three bosses, further apart for their longer names
+CARDS_XY = [(x, y) for y in (50, 102) for x in (3, 67, 131, 195)] + [(x, 154) for x in (19, 99, 179)]
 
 # 5x7 letters for the names and hints
 FONT = {k: v.split() for k, v in {
@@ -46,18 +48,26 @@ SX, SY = (74, 431, 788, 1150), (150, 538)          # card interiors in the mocku
 cards = [("TAEKWON", (SX[0], SY[0])), ("FIGHTER", (SX[1], SY[0])), ("TRUCKER", (SX[2], SY[0])),
          ("COSPLAYER", (SX[3], SY[0])), ("RODRIGO", (SX[0], SY[1])), ("HUANG", (SX[1], SY[1])),
          ("CAPOEIRA", (SX[2], SY[1])), ("POTIRA", (SX[3], SY[1]))]
+villains = Image.open("art/backgrounds/villains.png").convert("RGB")
+cards += [("PRESIDENT", (48, 340)), ("BILLIONAIRE", (563, 340)), ("PUTON", (1057, 340))]
+FACE_H = CARD_H - 15
 for i, (name, (sx, sy)) in enumerate(cards):
-    x, y = CARD_X[i % 4], CARD_Y[i // 4]
+    x, y = CARDS_XY[i]
     d.rectangle([x, y, x + CARD_W - 1, y + CARD_H - 1], fill=(188, 188, 188))
-    face = src.crop((sx, sy, sx + 324, sy + 282))
+    face = src.crop((sx, sy, sx + 324, sy + 210))
     if name == "HUANG":         # in the mockup she is where Rodrigo sits in the game
-        face = src.crop((SX[0], SY[1], SX[0] + 324, SY[1] + 282))
+        face = src.crop((SX[0], SY[1], SX[0] + 324, SY[1] + 210))
     if name == "RODRIGO":       # the new mockup has no card for the gaucho: keep the earlier portrait
         face = Image.open("art/portraits/gaucho.png").convert("RGB")
-    face = face.resize((54, 47), Image.NEAREST)
+        face = face.crop((0, 0, face.width, round(face.width * FACE_H / 54)))
+    if i >= 8:
+        face = villains.crop((sx, sy, sx + 430, sy + 247))
+    face = face.resize((54, FACE_H), Image.NEAREST)
     screen.paste(face, (x + 2, y + 2))
-    d.rectangle([x + 2, y + 49, x + CARD_W - 3, y + CARD_H - 3], fill=(0, 0, 0))
-    text(d, x + (CARD_W - width(name)) // 2, y + 51, name, (252, 252, 252))
+    half = max(CARD_W - 4, width(name) + 4) // 2       # a long name runs past its card
+    mid = x + CARD_W // 2
+    d.rectangle([mid - half, y + CARD_H - 13, mid + half - 1, y + CARD_H - 3], fill=(0, 0, 0))
+    text(d, x + (CARD_W - width(name)) // 2, y + CARD_H - 11, name, (252, 252, 252))
 
 for x, letter, label, colour in ((64, "A", "SELECT", (216, 40, 0)), (144, "B", "BACK", (240, 188, 60))):
     d.ellipse([x, 208, x + 12, 220], fill=colour)
@@ -124,8 +134,12 @@ Path("build/select_nt.bin").write_bytes(nt + bytes(64))
 Path("build/select_ex.bin").write_bytes(ex + bytes(64))
 colours = [c for p in pals for c in [0x0F] + [codes[i] for i in p]]
 Path("build/select.inc").write_text("select_pal: .byte " + ",".join(map(str, colours)) + "\n"
-    + "card_x: .byte " + ",".join(str(CARD_X[i % 4]) for i in range(8)) + "\n"
-    + "card_y: .byte " + ",".join(str(CARD_Y[i // 4]) for i in range(8)) + "\n")
+    + "".join(f"{label}: .byte " + ",".join(map(str, values)) + "\n" for label, values in (
+        ("card_x", [x for x, _ in CARDS_XY]), ("card_y", [y for _, y in CARDS_XY]),
+        # where each direction of the pad takes the cursor from each card
+        ("card_to_left", [3, 0, 1, 2, 7, 4, 5, 6, 10, 8, 9]), ("card_to_right", [1, 2, 3, 0, 5, 6, 7, 4, 9, 10, 8]),
+        ("card_to_up", [8, 9, 9, 10, 0, 1, 2, 3, 4, 5, 7]), ("card_to_down", [4, 5, 6, 7, 8, 9, 9, 10, 0, 1, 3])))
+    + f"CARD_BOTTOM = {CARD_H - 14}\n")
 preview = Image.fromarray(out.reshape(30, 32, 8, 8, 3).swapaxes(1, 2).reshape(240, 256, 3))
 preview.resize((768, 720), Image.NEAREST).save("art/player_select_preview.png")
 print(f"{len(tiles)} selection screen tiles")

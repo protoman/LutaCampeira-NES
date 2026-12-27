@@ -13,6 +13,9 @@ BANK_PLAY = $80      ; $5115: 16 KB of PRG ROM at $8000
 BANK_LOAD = $82
 BANK_MUSIC = $84
 BANK_META = $86      ; sprite lists
+BANK_META2 = $8E     ; the bosses' sprite lists
+PRESIDENT = 8        ; the first boss: the three have their own colours
+CARD_CHR = 2         ; $5130: the result cards sit 512 KB further on
 FIGHTER = 7          ; his can is drawn in the body colours
 
 BTN_A = $80
@@ -24,7 +27,7 @@ BTN_DOWN = $04
 BTN_B = $40
 
 .segment "HEADER"
-  .byte "NES", $1A, 8, 64, $50, $08, 0, 0, 0, 0, 0, 0, 0, 0
+  .byte "NES", $1A, 16, 128, $50, $08, 0, 0, 0, 0, 0, 0, 0, 0
 .segment "CHR"
   .incbin "build/stage_korea_chr.bin"
   .incbin "build/stage_gaucho_chr.bin"
@@ -34,11 +37,15 @@ BTN_B = $40
   .incbin "build/stage_trucker_chr.bin"
   .incbin "build/stage_spy_chr.bin"
   .incbin "build/stage_fighter_chr.bin"
-  .incbin "build/post_chr.bin"
+  .incbin "build/stage_president_chr.bin"
+  .incbin "build/stage_billionaire_chr.bin"
+  .incbin "build/stage_puton_chr.bin"
   .incbin "build/select_chr.bin"
   .incbin "build/title_chr.bin"
 .segment "SPRCHR"
   .incbin "build/sprites.bin"
+.segment "CARDCHR"
+  .incbin "build/post_chr.bin"
 
 .zeropage
 frame_done: .res 1
@@ -78,7 +85,6 @@ ready_p:    .res 2       ; player confirmed
 countdown:  .res 1
 wins:       .res 2       ; rounds won in this match
 over_t:     .res 1       ; frames since the round ended
-beaten:     .res 1       ; bit per character player 1 has beaten
 versus:     .res 1       ; a second person is playing
 winner:     .res 1
 post_t:     .res 1
@@ -171,6 +177,10 @@ pface:  .res 2
 
 .segment "RODATA"
 .include "build/data.inc"
+.segment "BSS"
+beaten:     .res NUM_CHARS   ; who player 1 has beaten
+
+.segment "RODATA"
 .segment "META"
 .include "build/meta.inc"
 .segment "RODATA"
@@ -1804,8 +1814,12 @@ done:
   iny
   lda (fptr),y
   sta ptr+1
+  ldy f_char,x
   lda #BANK_META
-  sta $5115
+  cpy #PRESIDENT
+  bcc :+
+  lda #BANK_META2
+: sta $5115
   txa
   asl a
   asl a
@@ -2108,6 +2122,8 @@ row:
 
 .proc load_post
   jsr screen_off
+  lda #CARD_CHR
+  sta $5130
   jsr music_stop
   lda #0
   sta winner
@@ -2195,13 +2211,11 @@ go:
   lda winner
   bne menu           ; player 1 lost
   ldy f_char+1
-  lda beaten
-  ora char_bit,y
-  sta beaten
+  lda #1
+  sta beaten,y
   ldy #0             ; the next fighter not yet beaten
 find:
-  lda beaten
-  and char_bit,y
+  lda beaten,y
   beq found
   iny
   cpy #NUM_CHARS
@@ -2375,6 +2389,8 @@ done:
 
 .proc load_select
   jsr screen_off
+  lda #0
+  sta $5130
   jsr music_stop
   lda #$3F
   sta $2006
@@ -2432,7 +2448,10 @@ done:
   sta mode
   sta wins
   sta wins+1
-  sta beaten
+  ldx #NUM_CHARS-1
+: sta beaten,x
+  dex
+  bpl :-
   sta ready_p
   sta ready_p+1
   sta by_p1
@@ -2458,18 +2477,26 @@ choosing:
   lda tmp
   and #BTN_LEFT
   beq :+
-  ldy #$FF
-  jsr sideways
+  ldy cursor,x
+  lda card_to_left,y
+  sta cursor,x
 : lda tmp
   and #BTN_RIGHT
   beq :+
-  ldy #1
-  jsr sideways
+  ldy cursor,x
+  lda card_to_right,y
+  sta cursor,x
 : lda tmp
-  and #(BTN_UP|BTN_DOWN)
+  and #BTN_UP
   beq :+
-  lda cursor,x
-  eor #4
+  ldy cursor,x
+  lda card_to_up,y
+  sta cursor,x
+: lda tmp
+  and #BTN_DOWN
+  beq :+
+  ldy cursor,x
+  lda card_to_down,y
   sta cursor,x
 : lda tmp
   and #BTN_A
@@ -2479,18 +2506,6 @@ choosing:
   beq done
   sta ready_p,x
 done:
-  rts
-sideways:            ; Y = -1 or 1, wraps inside the row
-  sty tmp+1
-  lda cursor,x
-  clc
-  adc tmp+1
-  and #3
-  sta tmp+1
-  lda cursor,x
-  and #4
-  ora tmp+1
-  sta cursor,x
   rts
 .endproc
 
@@ -2662,7 +2677,7 @@ corner_pair:         ; A = 0 left, 1 right
   ldy tmp+5
   lda card_y,y
   clc
-  adc #48
+  adc #CARD_BOTTOM
   sta tmp+1
   lda tmp+3
   ora #$80           ; upside down
@@ -2691,11 +2706,15 @@ each:
   lda proj_pal,y
   sta shot_pal,x
   lda f_char
+  cmp #PRESIDENT
+  bcs own
   cmp #CAPOEIRA
   beq own
   cmp #SPY
   beq own
   lda f_char+1
+  cmp #PRESIDENT
+  bcs own
   cmp #CAPOEIRA
   beq own
   cmp #SPY
@@ -2742,11 +2761,14 @@ plain:
   pha
 : pla
   sta $2007
-  lda #$30
+  ldy f_char,x
+  lda accent2,y
   sta $2007
+  cpy #PRESIDENT     ; the bosses keep their own hair and trim on both sides
+  bcs own_trim
   cpx #0
   bne second
-  ldy f_char
+own_trim:
   lda accent,y
   jmp :+
 second:
@@ -2761,6 +2783,8 @@ next:
 
 .proc load_fight
   jsr screen_off
+  lda #0
+  sta $5130
   lda #$3F
   sta $2006
   ldx #0
@@ -3149,9 +3173,9 @@ title_nt:   .incbin "build/title_nt.bin"
 title_ex:   .incbin "build/title_ex.bin"
 post_ex:    .incbin "build/post_ex.bin"
 .segment "RODATA"
-stage_song: .byte 0, 1, 0, 0, 0, 0, 0, 0   ; see m_kind
-playable:   .byte 1,1,1,1, 1,1,1,1       ; cards that have a fighter
-card_char:  .byte 0,7,5,2, 1,6,3,4
+stage_song: .byte 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0   ; see m_kind
+playable:   .byte 1,1,1,1, 1,1,1,1, 1,1,1       ; cards that have a fighter
+card_char:  .byte 0,7,5,2, 1,6,3,4, 8,9,10
 body_at:    .byte $11,$15          ; $3F11, $3F15: sprite palettes 0 and 1
 body_pal:                                 ; per character: player 1, player 2
   .byte $0F,$1A,$37, $0F,$12,$37
@@ -3162,15 +3186,19 @@ body_pal:                                 ; per character: player 1, player 2
   .byte $0F,$27,$12, $0F,$27,$1A         ; trucker: skin, denim or green
   .byte $0F,$27,$25, $0F,$27,$21         ; spy: skin, pink or light blue
   .byte $0F,$27,$02, $0F,$27,$06         ; fighter: skin, navy or maroon
-proj_pal:   .byte 3, 2, 3, 3, 3, 3, 3, 3
-accent:     .byte $30, $30, $16, $1A, $16, $16, $25, $17
+  .byte $0F,$27,$02, $0F,$27,$06         ; President: black outline, skin, navy or red suit
+  .byte $0F,$27,$00, $0F,$27,$0C         ; Billionaire: dark grey or dark teal
+  .byte $0F,$27,$0C, $0F,$27,$08         ; Puton: dark uniform or olive
+proj_pal:   .byte 3, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3
+accent:     .byte $30, $30, $16, $1A, $16, $16, $25, $17, $28, $07, $28
+; second colour of each fighter's extra layer: white, the President's red tie, a blue pistol
+accent2:    .byte $30, $30, $30, $30, $30, $30, $30, $30, $16, $21, $30
 accent_at:  .byte $19, $1D
 dye_dark:   .byte $0F, $01
 dye_pants:  .byte $1A, $12
 cursor_pal:
   .byte $0F,$16,$28,$30, $0F,$12,$21,$30, $0F,$0F,$30,$30, $0F,$0F,$30,$30
-char_card:  .byte 0, 4, 3, 6, 7, 2, 5, 1            ; selection card of each character
-char_bit:   .byte 1, 2, 4, 8, 16, 32, 64, 128
+char_card:  .byte 0, 4, 3, 6, 7, 2, 5, 1, 8, 9, 10            ; selection card of each character
 sprite_pal:
   .byte $0F,$0F,$1A,$37, $0F,$0F,$12,$37, $0F,$0F,$30,$30, $0F,$27,$30,$28
 

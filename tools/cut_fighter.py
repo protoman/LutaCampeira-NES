@@ -339,4 +339,5 @@ def main(name):
     sheet.resize((sheet.width * 3, sheet.height * 3), Image.NEAREST).save(f"art/{name}_poses_preview.png")
     print(len(figs), name, "poses")
 
-main(sys.argv[1])
+if __name__ == "__main__":
+    main(sys.argv[1])
