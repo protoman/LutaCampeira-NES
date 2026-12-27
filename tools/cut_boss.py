@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""art/sprites/<boss>.png (one numbered sheet) -> NES poses, art/poses/<id>.json and a preview."""
+"""art/sprites/<boss>.png (one numbered sheet) and the later sheet of special-move poses
+(art/prompts/attach/) -> NES poses, art/poses/<id>.json and a preview."""
 import json
 import numpy as np
 from PIL import Image, ImageDraw
@@ -31,6 +32,7 @@ def billionaire(a, fg):   # 1 outline, 2 skin, 3 jacket and trousers, 4 brown ha
     cls[fg & (r > 55) & (r > b * 1.5) & (r > g * 1.15)] = 4
     cls[fg & (r > 150) & (g > 80) & (r > b * 1.4)] = 2
     cls[fg & (b > 160) & (b > r * 1.25)] = 6
+    cls[fg & (b > 200) & (g > 150) & (b > r * 1.08)] = 6     # the blade's bright core
     return cls
 
 def puton(a, fg):         # 1 outline, 2 skin and hair, 3 uniform, 4 gold
@@ -46,6 +48,39 @@ def puton(a, fg):         # 1 outline, 2 skin and hair, 3 uniform, 4 gold
 WHO = {"president": (900, 43, president, (4, 6)),
        "billionaire": (1000, 42, billionaire, (4, 6)),
        "puton": (1100, 40, puton, (4,))}
+
+# the special-move sheets: the file, and the figures in a row; figure 1 stands, for the scale
+EXTRA = {"president": ("poses_president_002", 5), "billionaire": ("poses_billionaire_002", 5),
+         "puton": ("poses_puton_002", 5)}
+# main-sheet poses that the new ones replace
+UNUSED = {"president": "b1 b2 b3 b4 b5", "billionaire": "b1 b2 b3 b4 b5 c1 c2 c3 c4",
+          "puton": "a1 a2 a3 a4 b1 b2 b3 b4 b5 c1 c2 c3 c4"}
+
+def extras(name, colours):
+    """Figures of the special-move sheet, in the order of their numbers."""
+    file, across = EXTRA[name]
+    a = np.array(Image.open(f"art/prompts/attach/{file}.png").convert("RGB")).astype(int)
+    fg = magenta(a)
+    r, g, b = channels(a)
+    # Puton's purple aura cannot be drawn: remove it, and mend the body where it crossed
+    aura = fg & False
+    if name == "puton":
+        aura = fg & (b > 130) & (r > g * 1.04) & (b > g * 1.15)
+        white = fg & (np.minimum(np.minimum(r, g), b) > 170)     # the aura's glowing middle
+        aura |= white & ndimage.binary_dilation(aura, np.ones((3, 3)), iterations=4)
+    cls = colours(a, fg & ~aura)
+    body = ndimage.binary_opening(cls > 0, np.ones((5, 5)))
+    mend = aura & ndimage.binary_closing(np.pad(body, 40), np.ones((3, 3)), iterations=28)[40:-40, 40:-40]
+    cls[mend] = 3
+    lab, n = ndimage.label(ndimage.binary_dilation(cls > 0, np.ones((3, 3))))
+    found = []
+    for i, (ys, xs) in enumerate(ndimage.find_objects(lab), 1):
+        m = np.where(lab[ys, xs] == i, cls[ys, xs], 0)
+        if (m > 0).sum() >= 4000:          # not the numbers, nor the lines drawn for speed
+            found.append(((ys.start + ys.stop) / 2, xs.start, m))
+    found.sort(key=lambda f: f[0])
+    assert len(found) % across == 0, f"{name}: {len(found)} special-move figures"
+    return [f[2] for k in range(0, len(found), across) for f in sorted(found[k:k + across], key=lambda f: f[1])]
 
 def figures(cls):
     """Every figure of the sheet by row; the numbers and loose scraps are too small to count."""
@@ -78,10 +113,14 @@ def main(name):
             row = [n for n in row if n != "-"]
         assert len(figs) == len(row), f"{name} row {k + 1}: found {len(figs)} figures, expected {len(row)}"
         got.update({n: m for n, m in zip(row, figs) if n != "-"})
-    scale = height / got["idle"].shape[0]
+    got = {n: m for n, m in got.items() if n not in UNUSED[name].split()}
+    scales = dict.fromkeys(got, height / got["idle"].shape[0])
+    new = extras(name, colours)
+    for k, m in enumerate(new[1:], 2):
+        got[f"x{k}"], scales[f"x{k}"] = m, height / new[0].shape[0]
     poses = {}
     for n, m in got.items():
-        m = np.pad(m, 1)
+        m, scale = np.pad(m, 1), scales[n]
         m[ndimage.binary_dilation(m > 0, np.ones((3, 3))) & (m == 0)] = 1     # outline
         s = shrink(m, scale, accent=1.8, head=.3)
         ys, xs = np.nonzero(s)

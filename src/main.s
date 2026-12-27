@@ -11,12 +11,14 @@ MASH_WINDOW = 20     ; frames allowed between repeated presses
 CAPOEIRA = 3         ; the character with two garment colours
 BANK_PLAY = $80      ; $5115: 16 KB of PRG ROM at $8000
 BANK_LOAD = $82
+BANK_LOGO = $98        ; PRG12
 BANK_MUSIC = $84
 BANK_META = $86      ; sprite lists
 BANK_META2 = $8E     ; the bosses' sprite lists
 PRESIDENT = 8        ; the first boss: the three have their own colours
 CARD_CHR = 2         ; $5130: the result cards sit 512 KB further on
 FIGHTER = 7          ; his can is drawn in the body colours
+PUTON = 10           ; glows purple in the flying ram
 
 END_HACK = 1         ; TEMPORARY, for testing the endings; set to 0 to remove
 BTN_A = $80
@@ -28,7 +30,7 @@ BTN_DOWN = $04
 BTN_B = $40
 
 .segment "HEADER"
-  .byte "NES", $1A, 16, 128, $50, $08, 0, 0, 0, 0, 0, 0, 0, 0
+  .byte "NES", $1A, 32, 128, $50, $08, 0, 0, 0, 0, 0, 0, 0, 0
 .segment "CHR"
   .incbin "build/stage_korea_chr.bin"
   .incbin "build/stage_gaucho_chr.bin"
@@ -43,6 +45,10 @@ BTN_B = $40
   .incbin "build/stage_puton_chr.bin"
   .incbin "build/select_chr.bin"
   .incbin "build/title_chr.bin"
+  .incbin "build/logo_chr.bin"       ; 4 KB bank 51
+  .incbin "build/hud_chr.bin"        ; 4 KB bank 52
+.segment "LOGO"
+logo_data:  .incbin "build/logo_data.bin"   ; 1 KB of names, 1 KB of attributes
 .segment "SPRCHR"
   .incbin "build/sprites.bin"
 .segment "CARDCHR"
@@ -89,7 +95,7 @@ sptr:       .res 2       ; this character's special-move table
 shot_pal:   .res 2       ; sprite palette of each fighter's projectile
 banks:      .res 2       ; sprite CHR bank of each fighter
 jvx:        .res 2       ; jump drift: 0 none, 1 right, 2 left
-mode:       .res 1       ; 0 selection screen, 1 fight, 2 result, 3 title, 4 ending
+mode:       .res 1       ; 0 selection screen, 1 fight, 2 result, 3 title, 4 ending, 5 logo
 end_at:     .res 1       ; ending screen being shown
 end_left:   .res 1       ; screens of this ending still to see
 cursor:     .res 2       ; card 0..7 of each player
@@ -114,8 +120,6 @@ m_age:      .res 4
 m_hi1:      .res 1       ; last period high bytes written
 m_hi2:      .res 1
 m_hi3:      .res 1
-m_seg:      .res 1       ; register stream: pattern frame and register copy
-m_st:       .res 8
 ; per fighter, filled from its character when the fight loads
 f_char:     .res 2
 f_idle:     .res 2
@@ -191,6 +195,25 @@ pface:  .res 2
 .include "build/data.inc"
 .segment "BSS"
 beaten:     .res NUM_CHARS   ; who player 1 has beaten
+logo_t:     .res 1       ; frames the logo has been up
+hud_msg:    .res 1       ; message on the fight's top line
+hud_dirty:  .res 1
+intro_t:    .res 1       ; frames left of the start of a round
+paused:     .res 1
+timeup:     .res 1
+secs:       .res 2       ; tens and units left
+sec_t:      .res 1
+rwin:       .res 1       ; who took the round: 0, 1, or 2 for nobody
+cont_n:     .res 1
+heat:       .res 2       ; damage taken in quick succession
+heat_t:     .res 2
+dizzy:      .res 2       ; frames of dizziness left
+throwing:   .res 1       ; the damage being dealt cannot be blocked
+glow_at:    .res 1
+m_regs:     .res 11      ; register stream: what the channels play
+m_chseg:    .res 4       ; and each channel's block
+m_chbank:   .res 4       ; which is in this bank
+flash:      .res 1       ; frames left of the logo shining white
 
 .segment "RODATA"
 .segment "META"
@@ -199,12 +222,15 @@ beaten:     .res NUM_CHARS   ; who player 1 has beaten
 .include "build/stages.inc"
 .include "build/select.inc"
 .include "build/title.inc"
+.include "build/logo.inc"
+.include "build/hud.inc"
 .include "src/sfx.inc"
 .segment "MUSIC"
 .include "build/music.inc"
 .segment "CODE"
 .include "src/player.inc"
 .include "src/cpu.inc"
+.include "src/fight.inc"
 .segment "CODE"
 .include "build/post.inc"
 .include "build/end.inc"
@@ -616,6 +642,7 @@ next:
 
 ; X = fighter
 .proc update
+  jsr cool_down
   jsr read_motion
   lda #0
   sta walking,x
@@ -629,6 +656,10 @@ next:
 not_stunned:
   lda #0
   sta guard,x
+  lda dizzy,x
+  beq clear_headed
+  jmp reeling
+clear_headed:
   lda move,x
   beq free
   jmp attacking
@@ -646,7 +677,10 @@ free:
   rol a
   sta face,x
 buttons:
-  lda hold,x
+  jsr try_throw
+  bcc :+
+  jmp gravity
+: lda hold,x
   bne counting
   lda prev,x
   eor #$FF
@@ -872,6 +906,32 @@ fall:
   sta frame,x
 done:
   rts
+
+reeling:             ; dizzy: sway where you stand; pressing things shakes it off
+  dec dizzy,x
+  lda prev,x
+  eor #$FF
+  and pad,x
+  beq sway
+  lda dizzy,x
+  sec
+  sbc #8
+  bcs :+
+  lda #0
+: sta dizzy,x
+sway:
+  lda #0
+  sta move,x
+  sta hold,x
+  lda ticks
+  and #8
+  beq :+
+  lda f_getup,x
+  bne set_sway
+: lda f_idle,x
+set_sway:
+  sta frame,x
+  jmp gravity
 
 downed:
   lda #0
@@ -1473,10 +1533,16 @@ no:
 
 ; Y = defender, tmp = damage, tmp+1 = 0 to push right, else left
 .proc damage
+  lda throwing
+  bne hurt
   lda move,y
   ora yh,y
   ora yl,y
   bne hurt
+  lda dizzy,y
+  beq aware
+  jmp hurt
+aware:
   lda stun,y         ; a fighter already hit cannot start blocking
   beq :+
   lda guard,y
@@ -1508,6 +1574,7 @@ low:
 hurt:
   lda #SFX_HIT
   jsr sfx_play
+  jsr heat_up
   lda #0
   sta guard,y
   lda health,y
@@ -1943,6 +2010,10 @@ next:
   lda #0
   sta oam_i
   tax
+  jsr draw_stars
+  ldx #1
+  jsr draw_stars
+  ldx #0
   jsr draw_projectile
   ldx #1
   jsr draw_projectile
@@ -1967,14 +2038,21 @@ hide:
 .proc tick
   inc ticks
   jsr read_pads
-  lda versus
+  jsr pause_check
+  bcc :+
+  rts
+: lda versus
   bne :+
   jsr cpu_think      ; no second player: the computer's buttons
 :
+  jsr intro_step
   lda health
   beq over
   lda health+1
   beq over
+  jsr clock
+  lda timeup
+  bne over
   ldx #0
   jsr update
   jsr clamp_x
@@ -2015,20 +2093,18 @@ over:
 .proc round_over
   lda over_t
   bne waiting
-  lda health
-  beq first_down
-  inc wins
-  bne counted
-first_down:
-  lda health+1
-  beq counted        ; both at once: no point for either
-  inc wins+1
-counted:
-  lda #0
-  sta pon
-  sta pon+1
+  jsr judge
 waiting:
   inc over_t
+  lda over_t
+  cmp #100
+  bne :+
+  lda rwin
+  cmp #2
+  bne :+
+  lda #MSG_DRAW
+  jsr say
+:
   lda over_t
   cmp #200
   bcs finished
@@ -2046,10 +2122,9 @@ waiting:
   lda over_t
   cmp #40
   bcc shown
-  ldx #1
-winners:
-  lda health,x       ; the one still standing celebrates
-  beq :+
+  ldx rwin           ; the winner celebrates
+  cpx #2
+  beq shown
   lda move,x
   ora down,x
   ora yh,x
@@ -2062,8 +2137,7 @@ winners:
   beq :+
   lda f_winb,x
   sta frame,x
-: dex
-  bpl winners
+:
 shown:
   jmp build_oam
 finished:
@@ -2236,7 +2310,9 @@ go:
   lda versus
   bne menu
   lda winner
-  bne menu           ; player 1 lost
+  beq :+
+  jmp load_continue  ; player 1 lost
+:
   ldy f_char+1
   lda #1
   sta beaten,y
@@ -2352,7 +2428,24 @@ put:
 ; Screen end_at of an ending: 1 KB of names, 1 KB of extended attributes, the palette.
 .proc load_ending
   jsr screen_off
+  lda end_left       ; 0 for the warning at power on, which is silent
+  beq quiet
+  ldy f_char         ; the ending's tune carries on from page to page
+  lda m_on
+  beq start
+  lda m_kind
+  cmp ending_song,y
+  beq tuned
+start:
   jsr music_stop
+  ldy f_char
+  lda ending_song,y
+  sta m_kind
+  jsr music_start
+  jmp tuned
+quiet:
+  jsr music_stop
+tuned:
   ldx end_at
   lda end_window,x
   sta $5130
@@ -2421,8 +2514,13 @@ colours:
 ; A or Start turns the page, after a moment so a held button does not skip it.
 .proc end_tick
   jsr read_pads
+  ldy #90            ; a page of an ending stays a moment; the warning goes at once
+  lda end_left
+  bne :+
+  ldy #8
+: sty tmp
   lda post_t
-  cmp #90
+  cmp tmp
   bcs ready
   inc post_t
   rts
@@ -2445,6 +2543,154 @@ warned:
   sta $5130
   jmp load_title
 done:
+  rts
+.endproc
+
+; The company logo: it rings twice, shining white with each ring.
+RING_1 = 30
+RING_2 = 46
+LOGO_END = 170
+.proc load_logo
+  jsr screen_off
+  lda #0
+  sta $5130
+  sta logo_t
+  sta flash
+  ldx #0             ; no sprites
+  lda #$FF
+: sta OAM,x
+  inx
+  bne :-
+  lda #$3F
+  sta $2006
+  lda #0
+  sta $2006
+  ldx #0
+: lda logo_pal,x
+  sta $2007
+  inx
+  cpx #16
+  bne :-
+  lda #$20
+  sta $2006
+  lda #0
+  sta $2006
+  lda #2             ; ExRAM as plain RAM while filling it
+  sta $5104
+  lda #BANK_LOGO
+  sta $5115
+  ldx #0
+: lda logo_data,x
+  sta $2007
+  inx
+  bne :-
+: lda logo_data+256,x
+  sta $2007
+  inx
+  bne :-
+: lda logo_data+512,x
+  sta $2007
+  inx
+  bne :-
+: lda logo_data+768,x
+  sta $2007
+  inx
+  bne :-
+: lda logo_data+1024,x
+  sta $5C00,x
+  lda logo_data+1280,x
+  sta $5D00,x
+  lda logo_data+1536,x
+  sta $5E00,x
+  lda logo_data+1792,x
+  sta $5F00,x
+  inx
+  bne :-
+  lda #BANK_PLAY
+  sta $5115
+  lda #1
+  sta $5104
+  lda #5
+  sta mode
+  jmp screen_on
+.endproc
+
+.proc logo_tick
+  jsr read_pads
+  lda flash
+  beq :+
+  dec flash
+: inc logo_t
+  lda logo_t
+  cmp #RING_1
+  bne :+
+  ldx #$54           ; E6
+  ldy #$55
+  jsr ring
+: lda logo_t
+  cmp #RING_2
+  bne :+
+  ldx #$38           ; B6, a fifth up
+  ldy #$39
+  jsr ring
+: lda logo_t
+  cmp #LOGO_END
+  beq over
+  cmp #RING_1        ; A or Start skips, once something has been seen
+  bcc done
+  lda prev
+  eor #$FF
+  and pad
+  and #(BTN_A|BTN_START)
+  beq done
+over:
+  lda #WARN_SCREEN
+  sta end_at
+  lda #0             ; no screens of an ending: the title is next
+  sta end_left
+  jmp load_ending
+done:
+  rts
+; A bell: both pulses with a fading envelope, very slightly apart so they shimmer.
+; X, Y = their periods.
+ring:
+  lda #$85           ; half duty, envelope fading
+  sta $4000
+  lda #$45           ; quarter duty
+  sta $4004
+  stx $4002
+  sty $4006
+  lda #$08           ; long length counter, period high 0; restarts the envelope
+  sta $4003
+  sta $4007
+  lda #8
+  sta flash
+  rts
+.endproc
+
+; In the blank: the logo's colours, all white while it shines.
+.proc logo_colours
+  lda #$3F
+  sta $2006
+  lda #0
+  sta $2006
+  ldx #0
+next:
+  lda logo_pal,x
+  ldy flash
+  beq put
+  cmp #$0F           ; the black around it stays
+  beq put
+  lda #$30
+put:
+  sta $2007
+  inx
+  cpx #16
+  bne next
+  lda #$20           ; leave the address off the palette
+  sta $2006
+  lda #0
+  sta $2006
   rts
 .endproc
 
@@ -3049,6 +3295,8 @@ colours:
   dec tmp
   bne :-
   lda #1             ; extended attribute mode
+  jsr round_start
+  lda #1             ; extended attribute mode
   sta $5104
   sta mode
   lda #0
@@ -3059,7 +3307,7 @@ colours:
   bne :+
   lda #BANK_MUSIC
   sta $5115
-  jsr music_start
+  jsr music_start    ; a register stream maps its own bank
   lda #BANK_PLAY
   sta $5115
 :
@@ -3070,11 +3318,7 @@ colours:
   lda #EFFECTS_BANK  ; in slot 2
   sta $5125
   jsr sfx_init
-  lda #WARN_SCREEN   ; the adults-only warning comes before the title
-  sta end_at
-  lda #0             ; no screens of an ending: the title is next
-  sta end_left
-  jsr load_ending
+  jsr load_logo      ; company logo, then the warning, then the title
   cli
 forever:
   lda frame_done
@@ -3087,6 +3331,12 @@ forever:
   beq title
   cmp #4
   beq ending
+  cmp #5
+  beq logo
+  cmp #6
+  beq again
+  cmp #7
+  beq lost
   jsr post_tick
   jmp ran
 menu:
@@ -3098,15 +3348,27 @@ title:
 ending:
   jsr end_tick
   jmp ran
+logo:
+  jsr logo_tick
+  jmp ran
+again:
+  jsr continue_tick
+  jmp ran
+lost:
+  jsr gameover_tick
+  jmp ran
 fight:
   jsr tick
 ran:
+  lda paused         ; only ever set during a fight
+  bne silent
   jsr sfx_update
   lda #BANK_MUSIC
   sta $5115
   jsr music_update
   lda #BANK_PLAY
   sta $5115
+silent:
   lda #0
   sta frame_done
   jmp forever
@@ -3127,7 +3389,19 @@ ran:
   sta $4014
   lda mode
   cmp #1
-  beq :+
+  bne not_fight
+  jmp :+
+not_fight:
+  cmp #6
+  bne not_again
+  jsr continue_digit
+  jmp still
+not_again:
+  cmp #5
+  bne not_logo
+  jsr logo_colours
+  jmp still
+not_logo:
   cmp #3
   bne still
   lda #$3F           ; blink PRESS START: colour 1 of palette 3
@@ -3192,6 +3466,8 @@ still:
   lda #4
   adc #0
   sta $2007
+  jsr hud_write
+  jsr glow_write
   jsr scroll_columns
   lda cam
   sta shown_x
@@ -3315,7 +3591,6 @@ title_nt:   .incbin "build/title_nt.bin"
 title_ex:   .incbin "build/title_ex.bin"
 post_ex:    .incbin "build/post_ex.bin"
 .segment "RODATA"
-stage_song: .byte 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0   ; see m_kind
 playable:   .byte 1,1,1,1, 1,1,1,1, 1,1,1       ; cards that have a fighter
 card_char:  .byte 0,7,5,2, 1,6,3,4, 8,9,10
 body_at:    .byte $11,$15          ; $3F11, $3F15: sprite palettes 0 and 1

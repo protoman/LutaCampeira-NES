@@ -20,7 +20,7 @@ art/poses/700.png: art/sprites/spy.png art/sprites/spy_002.png tools/cut_fighter
 build/data.inc build/meta.inc build/sprites.bin &: data/fighters/president.json data/fighters/billionaire.json data/fighters/puton.json art/poses/900.png art/poses/1000.png art/poses/1100.png data/fighters/fighter.json art/poses/800.png art/poses/190.png art/poses/290.png art/poses/345.png data/fighters/trucker.json data/fighters/spy.json art/poses/600.png art/poses/700.png data/fighters/kwon.json data/fighters/gaucho.json data/fighters/cosplayer.json data/fighters/capoeira.json data/fighters/indigena.json art/poses/200.png art/poses/300.png art/poses/400.png art/poses/500.png tools/build_assets.py tools/check.py art/poses/00.png
 	python3 tools/check.py
 	python3 tools/build_assets.py
-art/poses/900.png art/poses/1000.png art/poses/1100.png &: art/sprites/president.png art/sprites/billionaire.png art/sprites/puton.png tools/cut_boss.py tools/cut_fighter.py
+art/poses/900.png art/poses/1000.png art/poses/1100.png &: art/sprites/president.png art/sprites/billionaire.png art/sprites/puton.png $(wildcard art/prompts/attach/poses_*_002.png) tools/cut_boss.py tools/cut_fighter.py
 	python3 tools/cut_boss.py
 art/backgrounds/clean/president.png art/backgrounds/clean/billionaire.png art/backgrounds/clean/puton.png &: art/backgrounds/president.png art/backgrounds/billionaire.png art/backgrounds/puton.png tools/clean_stages.py
 	python3 tools/clean_stages.py
@@ -30,20 +30,26 @@ $(STAGE_OUT) &: art/backgrounds/clean/president.png art/backgrounds/clean/billio
 	python3 tools/stage.py
 build/select.inc build/select_chr.bin build/select_nt.bin build/select_ex.bin &: art/player_select.png art/portraits/gaucho.png art/backgrounds/villains.png tools/select.py
 	python3 tools/select.py
-build/title.inc build/title_chr.bin build/title_nt.bin build/title_ex.bin &: art/start_screen.webp tools/title.py
+build/title.inc build/title_chr.bin build/title_nt.bin build/title_ex.bin &: art/start_screen.webp tools/title.py tools/boldfont.py
 	python3 tools/title.py
 $(ROM): build/title.inc build/title_chr.bin build/title_nt.bin build/title_ex.bin
 $(ROM): build/select.inc build/select_chr.bin build/select_nt.bin build/select_ex.bin
-build/music.inc: tools/midi_music.py tools/ftm_music.py $(wildcard art/music/milonga-para-as-missoes.mid) art/music/Free_NES_Music_Pack/Famitracker\ Files/nes_07-simple.ftm
+build/music.inc: tools/midi_music.py tools/ftm_music.py tools/songs.py $(wildcard art/music/milonga-para-as-missoes.mid) $(wildcard art/music/other/*/*.regs.gz art/music/ending/*/*.regs.gz) art/music/Free_NES_Music_Pack/Famitracker\ Files/nes_02-doom.ftm art/music/Free_NES_Music_Pack/Famitracker\ Files/nes_07-jazz.ftm art/music/Free_NES_Music_Pack/Famitracker\ Files/nes_07-simple.ftm art/music/Free_NES_Music_Pack/Famitracker\ Files/nes_11-soft_then_loud.ftm art/music/Free_NES_Music_Pack/Famitracker\ Files/nes_19-upbeat.ftm art/music/Free_NES_Music_Pack/Famitracker\ Files/nes_23-chill.ftm
 	python3 tools/midi_music.py
 $(ROM): build/music.inc src/player.inc src/cpu.inc
 art/poses/800.png: art/sprites/fighter.png tools/cut_fighter.py
 	python3 tools/cut_fighter.py fighter
-build/end.inc: data/endings.json tools/endings.py $(shell sed -n 's/.*"art": "\(.*\)".*/\1/p' data/endings.json)
+build/end.inc: data/endings.json tools/endings.py tools/boldfont.py $(shell sed -n 's/.*"art": "\(.*\)".*/\1/p' data/endings.json)
 	python3 tools/endings.py
 build/post.inc build/post_chr.bin build/post_ex.bin &: art/post_fight.png art/sprites/win_loose_poses.png art/wine_loose_trucker_spy.png tools/post_fight.py art/bosses_win_loose_cards.png
 	python3 tools/post_fight.py
 $(ROM): build/post.inc build/post_chr.bin build/post_ex.bin build/end.inc
+build/logo.inc build/logo_chr.bin build/logo_data.bin &: art/upperland_logo.png tools/logo.py
+	python3 tools/logo.py
+$(ROM): build/logo.inc build/logo_chr.bin build/logo_data.bin
+build/hud.inc build/hud_chr.bin &: tools/hudfont.py tools/boldfont.py
+	python3 tools/hudfont.py
+$(ROM): build/hud.inc build/hud_chr.bin src/fight.inc
 $(ROM): build/meta.inc src/main.s src/sfx.inc src/mmc5.cfg build/data.inc build/sprites.bin $(STAGE_OUT)
 	ca65 -g -I . -o build/main.o src/main.s
 	ld65 -C src/mmc5.cfg -Ln build/labels.txt -o $@ build/main.o

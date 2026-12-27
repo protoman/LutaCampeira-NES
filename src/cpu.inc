@@ -262,6 +262,7 @@ grounded:
   lda #0
   sta pad+1
   lda down+1
+  ora dizzy+1
   bne interrupted
   lda stun+1
   beq able
@@ -316,6 +317,19 @@ same:
   lda cpu_in
 output:
   sta pad+1
+  jsr distance       ; close in, grab: more often against someone who only blocks
+  cmp #THROW_REACH+1
+  bcs :++
+  jsr random
+  ldy guard
+  bne :+
+  cmp #3
+  bcs :++
+: cmp #24
+  bcs :+
+  lda #(BTN_A|BTN_B)
+  sta pad+1
+:
   rts
 
 finished:

@@ -172,27 +172,27 @@
    "attack": true
   },
   "hit_air": {
-   "pose": 941,
+   "pose": 936,
    "hurt": "stand",
    "center": true
   },
   "down": {
-   "pose": 942,
+   "pose": 937,
    "hurt": "stand",
    "center": true
   },
   "getup": {
-   "pose": 943,
+   "pose": 938,
    "hurt": "stand",
    "center": true
   },
   "win_a": {
-   "pose": 944,
+   "pose": 939,
    "hurt": "stand",
    "feet": true
   },
   "win_b": {
-   "pose": 945,
+   "pose": 940,
    "hurt": "stand",
    "feet": true
   },
@@ -219,15 +219,15 @@
    "hurt": "stand"
   },
   "coil": {
-   "pose": 930,
+   "pose": 941,
    "hurt": "crouch"
   },
   "turn": {
-   "pose": 935,
+   "pose": 930,
    "hurt": "stand"
   },
   "spin": {
-   "pose": 936,
+   "pose": 931,
    "hurt": "stand",
    "hit": [
     -22,
@@ -237,7 +237,7 @@
    ]
   },
   "blow": {
-   "pose": 937,
+   "pose": 932,
    "hurt": "stand",
    "hit": [
     2,
@@ -247,11 +247,11 @@
    ]
   },
   "settle": {
-   "pose": 938,
+   "pose": 933,
    "hurt": "stand"
   },
   "leap": {
-   "pose": 931,
+   "pose": 942,
    "hurt": "jump",
    "hit": [
     -2,
@@ -261,17 +261,17 @@
    ]
   },
   "rise": {
-   "pose": 933,
+   "pose": 943,
    "hurt": "jump",
    "hit": [
     -6,
     26,
-    20,
-    28
+    28,
+    24
    ]
   },
   "fall": {
-   "pose": 933,
+   "pose": 944,
    "hurt": "jump"
   }
  },
@@ -282,7 +282,7 @@
     "strength": "weak",
     "stance": "stand"
    },
-   "damage": 5,
+   "damage": 3,
    "steps": [
     [
      "idle",
@@ -304,7 +304,7 @@
     "strength": "strong",
     "stance": "stand"
    },
-   "damage": 10,
+   "damage": 6,
    "steps": [
     [
      "windup",
@@ -326,7 +326,7 @@
     "strength": "weak",
     "stance": "stand"
    },
-   "damage": 7,
+   "damage": 4,
    "steps": [
     [
      "knee",
@@ -348,7 +348,7 @@
     "strength": "strong",
     "stance": "stand"
    },
-   "damage": 13,
+   "damage": 8,
    "steps": [
     [
      "knee",
@@ -370,7 +370,7 @@
     "strength": "weak",
     "stance": "crouch"
    },
-   "damage": 4,
+   "damage": 2,
    "steps": [
     [
      "crouch",
@@ -392,7 +392,7 @@
     "strength": "strong",
     "stance": "crouch"
    },
-   "damage": 9,
+   "damage": 5,
    "steps": [
     [
      "crouch",
@@ -414,7 +414,7 @@
     "strength": "weak",
     "stance": "crouch"
    },
-   "damage": 6,
+   "damage": 4,
    "steps": [
     [
      "crouch",
@@ -436,7 +436,7 @@
     "strength": "strong",
     "stance": "crouch"
    },
-   "damage": 12,
+   "damage": 7,
    "steps": [
     [
      "crouch",
@@ -458,7 +458,7 @@
     "strength": "weak",
     "stance": "jump"
    },
-   "damage": 6,
+   "damage": 4,
    "steps": [
     [
      "jpunch",
@@ -472,7 +472,7 @@
     "strength": "strong",
     "stance": "jump"
    },
-   "damage": 11,
+   "damage": 7,
    "steps": [
     [
      "jpunch2",
@@ -486,7 +486,7 @@
     "strength": "weak",
     "stance": "jump"
    },
-   "damage": 8,
+   "damage": 5,
    "steps": [
     [
      "jkick",
@@ -500,7 +500,7 @@
     "strength": "strong",
     "stance": "jump"
    },
-   "damage": 13,
+   "damage": 8,
    "steps": [
     [
      "jkick2",

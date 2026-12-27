@@ -172,40 +172,46 @@
    "attack": true
   },
   "hit_air": {
-   "pose": 1141,
+   "pose": 1128,
    "hurt": "stand",
    "center": true
   },
   "down": {
-   "pose": 1142,
+   "pose": 1129,
    "hurt": "stand",
    "center": true
   },
   "getup": {
-   "pose": 1143,
+   "pose": 1130,
    "hurt": "stand",
    "center": true
   },
   "win_a": {
-   "pose": 1144,
+   "pose": 1131,
    "hurt": "stand",
    "feet": true
   },
   "win_b": {
-   "pose": 1145,
+   "pose": 1132,
    "hurt": "stand",
    "feet": true
   },
   "load": {
-   "pose": 1126,
+   "pose": 1138,
    "hurt": "crouch"
   },
   "lunge": {
-   "pose": 1127,
-   "hurt": "stand"
+   "pose": 1133,
+   "hurt": "stand",
+   "hit": [
+    -4,
+    4,
+    30,
+    18
+   ]
   },
   "ram": {
-   "pose": 1128,
+   "pose": 1134,
    "hurt": "stand",
    "hit": [
     -4,
@@ -215,56 +221,56 @@
    ]
   },
   "brake": {
-   "pose": 1129,
+   "pose": 1141,
    "hurt": "stand"
   },
   "coil": {
-   "pose": 1130,
+   "pose": 1141,
    "hurt": "crouch"
   },
   "step": {
-   "pose": 1135,
-   "hurt": "stand"
-  },
-  "flip": {
-   "pose": 1136,
-   "hurt": "stand",
-   "hit": [
-    -14,
-    16,
-    30,
-    30
-   ]
-  },
-  "heel": {
-   "pose": 1124,
-   "hurt": "stand",
-   "hit": [
-    4,
-    4,
-    28,
-    22
-   ]
-  },
-  "recover": {
    "pose": 1138,
    "hurt": "stand"
   },
+  "flip": {
+   "pose": 1139,
+   "hurt": "stand",
+   "hit": [
+    -18,
+    12,
+    38,
+    28
+   ]
+  },
+  "heel": {
+   "pose": 1140,
+   "hurt": "stand",
+   "hit": [
+    4,
+    4,
+    30,
+    24
+   ]
+  },
+  "recover": {
+   "pose": 1141,
+   "hurt": "stand"
+  },
   "leap": {
-   "pose": 1131,
+   "pose": 1135,
    "hurt": "jump"
   },
   "rise": {
-   "pose": 1133,
+   "pose": 1137,
    "hurt": "jump"
   },
   "fall": {
-   "pose": 1125,
+   "pose": 1136,
    "hurt": "jump",
    "hit": [
-    -6,
+    -10,
     -2,
-    26,
+    22,
     24
    ]
   }
@@ -276,7 +282,7 @@
     "strength": "weak",
     "stance": "stand"
    },
-   "damage": 5,
+   "damage": 3,
    "steps": [
     [
      "idle",
@@ -298,7 +304,7 @@
     "strength": "strong",
     "stance": "stand"
    },
-   "damage": 10,
+   "damage": 6,
    "steps": [
     [
      "windup",
@@ -320,7 +326,7 @@
     "strength": "weak",
     "stance": "stand"
    },
-   "damage": 7,
+   "damage": 4,
    "steps": [
     [
      "knee",
@@ -342,7 +348,7 @@
     "strength": "strong",
     "stance": "stand"
    },
-   "damage": 13,
+   "damage": 8,
    "steps": [
     [
      "knee",
@@ -364,7 +370,7 @@
     "strength": "weak",
     "stance": "crouch"
    },
-   "damage": 4,
+   "damage": 2,
    "steps": [
     [
      "crouch",
@@ -386,7 +392,7 @@
     "strength": "strong",
     "stance": "crouch"
    },
-   "damage": 9,
+   "damage": 5,
    "steps": [
     [
      "crouch",
@@ -408,7 +414,7 @@
     "strength": "weak",
     "stance": "crouch"
    },
-   "damage": 6,
+   "damage": 4,
    "steps": [
     [
      "crouch",
@@ -430,7 +436,7 @@
     "strength": "strong",
     "stance": "crouch"
    },
-   "damage": 12,
+   "damage": 7,
    "steps": [
     [
      "crouch",
@@ -452,7 +458,7 @@
     "strength": "weak",
     "stance": "jump"
    },
-   "damage": 6,
+   "damage": 4,
    "steps": [
     [
      "jpunch",
@@ -466,7 +472,7 @@
     "strength": "strong",
     "stance": "jump"
    },
-   "damage": 11,
+   "damage": 7,
    "steps": [
     [
      "jpunch2",
@@ -480,7 +486,7 @@
     "strength": "weak",
     "stance": "jump"
    },
-   "damage": 8,
+   "damage": 5,
    "steps": [
     [
      "jkick",
@@ -494,7 +500,7 @@
     "strength": "strong",
     "stance": "jump"
    },
-   "damage": 13,
+   "damage": 8,
    "steps": [
     [
      "jkick2",
@@ -520,15 +526,19 @@
     ],
     [
      "ram",
-     8
+     6
+    ],
+    [
+     "lunge",
+     6
     ],
     [
      "ram",
-     8
+     6
     ],
     [
-     "ram",
-     8
+     "lunge",
+     6
     ],
     [
      "brake",
@@ -539,7 +549,7 @@
     "from": 2,
     "vx": 3.5,
     "height": 8,
-    "until": 5
+    "until": 6
    }
   },
   "ram_strong": {
@@ -560,15 +570,19 @@
     ],
     [
      "ram",
-     8
+     6
+    ],
+    [
+     "lunge",
+     6
     ],
     [
      "ram",
-     8
+     6
     ],
     [
-     "ram",
-     8
+     "lunge",
+     6
     ],
     [
      "brake",
@@ -579,7 +593,7 @@
     "from": 2,
     "vx": 4.5,
     "height": 8,
-    "until": 5
+    "until": 6
    }
   },
   "stomp_weak": {

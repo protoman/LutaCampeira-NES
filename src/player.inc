@@ -1,6 +1,6 @@
 ; Music player: four voices (lead on pulse 2, harmony on pulse 1, bass on triangle,
 ; drums on noise). Sound effects borrow pulse 1 and noise while they play.
-; A song is either note lists (converted from MIDI) or a register stream (from FamiTracker).
+; A song is either note lists (converted from MIDI) or a register stream (see tools/songs.py).
 
 .proc music_stop
   lda #0
@@ -14,37 +14,46 @@
   rts
 .endproc
 
-; m_kind: 0 register stream, 1 note lists
+; m_kind: a song number for the register streams, $FF for the note lists
 .proc music_start
   lda m_kind
-  bne :+
+  bmi :+
   jmp stream_start
 : jmp notes_start
 .endproc
 .proc music_update
   lda m_kind
-  bne :+
+  bmi :+
   jmp stream_update
 : jmp notes_update
 .endproc
 
-; m_st mirrors $4004 $4006 $4007 $4008 $400A $400B $400C $400E
-silence:   .byte $30, 0, 0, $80, 0, 0, $30, 0
+; m_regs holds what the four channels should be playing: $4000 $4002 $4003, $4004 $4006 $4007,
+; $4008 $400A $400B, $400C $400E. Each channel runs through its own list of blocks. The songs
+; are spread over several banks: the caller puts its own back afterwards.
+.zeropage
+m_table: .res 2
+.segment "CODE"
+silence:   .byte $30, 0, 0, $30, 0, 0, $80, 0, 0, $30, 0
+chan_reg:  .byte 0, 3, 6, 9          ; each channel's first register in m_regs
+chan_len:  .byte 3, 3, 3, 2
 
 .proc stream_start
-  ldx #7
+  ldx #10
 : lda silence,x
-  sta m_st,x
+  sta m_regs,x
   dex
   bpl :-
+  ldx #3
+channel:
   lda #0
-  sta m_seg
-  sta m_left
-  lda order_lo
-  sta m_ptr
-  lda order_hi
-  sta m_ptr+1
+  sta m_chseg,x
+  sta m_left,x
+  jsr open_block
+  dex
+  bpl channel
   lda #$FF
+  sta m_hi1
   sta m_hi2
   sta m_hi3
   lda #$08
@@ -54,73 +63,167 @@ silence:   .byte $30, 0, 0, $80, 0, 0, $30, 0
   rts
 .endproc
 
+; X = channel: point it at the block m_chseg of its list (3 bytes each: bank, address).
+.proc open_block
+  ldy m_kind
+  lda song_table,y
+  sta $5115
+  lda m_kind
+  asl a
+  asl a
+  stx tmp
+  ora tmp            ; song * 4 + channel
+  asl a
+  tay
+  lda m_chseg,x      ; block * 3
+  asl a
+  sta tmp+1
+  lda #0
+  rol a
+  sta tmp+2
+  lda tmp+1
+  clc
+  adc m_chseg,x
+  sta tmp+1
+  bcc :+
+  inc tmp+2
+: clc
+  lda song_order,y
+  adc tmp+1
+  sta m_table
+  lda song_order+1,y
+  adc tmp+2
+  sta m_table+1
+  ldy #0
+  lda (m_table),y
+  sta m_chbank,x
+  txa
+  asl a
+  stx tmp
+  tax
+  iny
+  lda (m_table),y
+  sta m_ptr,x
+  iny
+  lda (m_table),y
+  sta m_ptr+1,x
+  ldx tmp
+  rts
+.endproc
+
+; X = channel. Its next record: ticks * 8 + mask, then the registers in the mask.
+.proc next_record
+again:
+  lda m_chbank,x
+  sta $5115
+  txa
+  asl a
+  tay
+  lda m_ptr,y
+  sta ptr
+  lda m_ptr+1,y
+  sta ptr+1
+  ldy #0
+  lda (ptr),y
+  bne record
+  inc m_chseg,x      ; end of the block
+  ldy m_kind
+  lda m_chseg,x
+  cmp song_blocks,y
+  bcc :+
+  lda song_loop,y
+  sta m_chseg,x
+: jsr open_block
+  jmp again
+record:
+  pha
+  lsr a
+  lsr a
+  lsr a
+  sta m_left,x
+  pla
+  and #7
+  sta tmp            ; mask
+  lda chan_len,x
+  sta tmp+1
+  stx tmp+2
+  lda chan_reg,x
+  tax
+  iny
+value:
+  lsr tmp
+  bcc :+
+  lda (ptr),y
+  sta m_regs,x
+  iny
+: inx
+  dec tmp+1
+  bne value
+  ldx tmp+2
+  tya
+  pha
+  txa
+  asl a
+  tay
+  pla
+  clc
+  adc ptr
+  sta m_ptr,y
+  lda ptr+1
+  adc #0
+  sta m_ptr+1,y
+  rts
+.endproc
+
 .proc stream_update
   lda m_on
   bne playing
   rts
 playing:
-  lda m_left
-  bne hold
-  ldy #0
-  lda (m_ptr),y
-  bne record
-  inc m_seg          ; end of a pattern frame: go to the next, looping
-  ldx m_seg
-  cpx #SONG_LENGTH
-  bcc :+
-  ldx #0
-  stx m_seg
-: lda order_lo,x
-  sta m_ptr
-  lda order_hi,x
-  sta m_ptr+1
-  lda (m_ptr),y
-record:              ; ticks, mask of changed registers, their values
-  sta m_left
-  iny
-  lda (m_ptr),y
-  sta tmp
-  iny
-  ldx #0
-: lsr tmp
-  bcc :+
-  lda (m_ptr),y
-  sta m_st,x
-  iny
-: inx
-  cpx #8
-  bne :--
-  tya
-  clc
-  adc m_ptr
-  sta m_ptr
-  bcc hold
-  inc m_ptr+1
-hold:
-  dec m_left
-  lda m_st
+  ldx #3
+channel:
+  lda m_left,x
+  bne :+
+  jsr next_record
+: dec m_left,x
+  dex
+  bpl channel
+
+  lda sfx_pulse      ; a hit is sounding on the first pulse
+  bne second
+  lda m_regs
+  sta $4000
+  lda m_regs+1
+  sta $4002
+  lda m_regs+2
+  cmp m_hi1
+  beq second
+  sta m_hi1
+  sta $4003
+second:
+  lda m_regs+3
   sta $4004
-  lda m_st+1
+  lda m_regs+4
   sta $4006
-  lda m_st+2
+  lda m_regs+5
   cmp m_hi2
   beq :+
   sta m_hi2
   sta $4007
-: lda m_st+3
+: lda m_regs+6
   sta $4008
-  lda m_st+4
+  lda m_regs+7
   sta $400A
-  lda m_st+5
+  lda m_regs+8
   cmp m_hi3
   beq :+
   sta m_hi3
   sta $400B
 : lda sfx_busy       ; a sound effect owns the noise channel
   bne done
-  lda m_st+6
+  lda m_regs+9
   sta $400C
-  lda m_st+7
+  lda m_regs+10
   sta $400E
 done:
   rts

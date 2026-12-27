@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 from scipy import ndimage
+from boldfont import BOLD
 
 ORDER = "kwon gaucho cosplayer capoeira indigena trucker spy fighter president billionaire puton".split()
 ART_W, ART_H, ART_Y = 256, 168, 8          # room for the picture; the text is below it
@@ -95,6 +96,16 @@ def write(img, top, lines):
                         img[top + n * LINE + row, x + col] = CODES.index(0x30)
             x += 6
 
+def write_bold(img, top, s):
+    """One centred line in the start screen's lettering."""
+    x = (256 - 8 * len(s)) // 2
+    for i, ch in enumerate(s):
+        assert ch == " " or ch in BOLD, f"no bold letter for {ch!r}"
+        for row, bits in enumerate(BOLD.get(ch, [])):
+            for col, bit in enumerate(bits):
+                if bit == "1":
+                    img[top + row, x + i * 8 + col] = CODES.index(0x30)
+
 def screen(art, lines):
     img = np.full((240, 256), CODES.index(0x0F))
     if art is not None:
@@ -173,8 +184,9 @@ for name, e in json.loads(Path("data/endings.json").read_text()).items():
 
 # the warning shown at power on, stored as one more screen
 warning = np.full((240, 256), CODES.index(0x0F))
-write(warning, 90, ["THIS GAME IS A PARODY.", "IT CONTAINS ADULT THEMES.", "NOT FOR MINORS/UNDERAGE."])
-write(warning, 150, ["PRESS START"])
+for top, line in ((88, "THIS GAME IS A PARODY."), (104, "IT CONTAINS ADULT THEMES."),
+                  (120, "NOT FOR MINORS/UNDERAGE."), (160, "PRESS START")):
+    write_bold(warning, top, line)
 warn_at = len(data)
 store(*convert(warning, [CODES.index(c) for c in OPTIONAL]))
 

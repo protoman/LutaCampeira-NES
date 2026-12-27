@@ -1,11 +1,11 @@
-"""FamiTracker module -> a compact register stream (pulse 2, triangle, noise).
+"""FamiTracker module -> the sound registers for every frame (two pulses, triangle, noise).
 
 Covers what this song uses: instrument envelopes (volume, arpeggio, pitch, duty), the volume
-column and the pitch slide effects 1xx / 2xx. Anything else stops the build."""
-import struct
+column, the pitch slides 1xx / 2xx, vibrato 4xy, fine pitch Pxx and duty Vxx. Anything else stops the build."""
+import math, struct
 
-PATH = "art/music/Free_NES_Music_Pack/Famitracker Files/nes_07-simple.ftm"
-REGS = 8    # $4004 $4006 $4007 $4008 $400A $400B $400C $400E
+# peak of a vibrato of each depth, in period units
+DEPTH = (0, 1, 2, 3, 4, 6, 8, 11, 14, 18, 23, 30, 40, 52, 68, 90)
 
 def u32(b, p):
     return struct.unpack_from("<I", b, p)[0]
@@ -76,10 +76,10 @@ def load(path):
 def period(note):
     return min(2047, max(8, round(1789773 / (16 * 440 * 2 ** ((note + 24 - 69) / 12))) - 1))
 
-def simulate(path=PATH):
+def simulate(path):
     """Register values for every 60 Hz tick, and the number of ticks in one frame."""
     order, speed, rows, patterns, seqs, instruments = load(path)
-    voice = [dict(on=False, note=0, inst=None, vol=15, slide=0, period=0, pos={}) for _ in range(5)]
+    voice = [dict(on=False, note=0, inst=None, vol=15, slide=0, period=0, vib=(0, 0), phase=0, fine=0, duty=0, pos={}) for _ in range(5)]
     ticks = []
     for frame in order:
         for row in range(rows):
@@ -88,7 +88,7 @@ def simulate(path=PATH):
                 if not cell:
                     continue
                 note, octave, inst, vol, effects = cell
-                assert ch not in (0, 4) or not note, "this channel is not played"
+                assert ch != 4 or not note, "sampled drums are not played"
                 if inst < 64:
                     v["inst"] = inst
                 if vol < 16:
@@ -101,11 +101,17 @@ def simulate(path=PATH):
                 for effect, value in effects:
                     if effect in (16, 17):           # 1xx up, 2xx down
                         v["slide"] = -value if effect == 16 else value
+                    elif effect == 11:
+                        v["vib"] = (value >> 4, value & 15)
+                    elif effect == 13:
+                        v["fine"] = value - 0x80
+                    elif effect == 18:
+                        v["duty"] = value
                     else:
                         assert effect == 0, f"effect {effect} is not handled"
             for _ in range(speed):
-                state = [0x30, 0, 0, 0x80, 0, 0, 0x30, 0]
-                for ch in (1, 2, 3):
+                state = [0x30, 0, 0, 0x30, 0, 0, 0x80, 0, 0, 0x30, 0]
+                for ch in (0, 1, 2, 3):
                     v = voice[ch]
                     if not v["on"]:
                         continue
@@ -123,45 +129,22 @@ def simulate(path=PATH):
                         step[kind] = values[i]
                         v["pos"][kind] = i + 1
                     level = step.get(0, 15) * v["vol"] // 15 or int(step.get(0, 15) > 0 and v["vol"] > 0)
-                    duty = step.get(4, 0)
+                    duty = step.get(4, v["duty"])
                     v["period"] = min(2047, max(8, v["period"] + v["slide"] + step.get(2, 0)))
                     pitch = v["period"]
                     if 1 in step:
                         pitch = min(2047, max(8, period(v["note"] + step[1]) + v["period"] - period(v["note"])))
-                    if ch == 1:
-                        state[0:3] = [(duty & 3) << 6 | 0x30 | level, pitch & 255, pitch >> 8]
+                    pitch = min(2047, max(8, pitch + v["fine"]))
+                    speed_, depth = v["vib"]
+                    if depth:
+                        v["phase"] = (v["phase"] + speed_) % 64
+                        pitch = min(2047, max(8, pitch + round(DEPTH[depth] * math.sin(v["phase"] * math.pi / 32))))
+                    if ch < 2:
+                        state[ch * 3:ch * 3 + 3] = [(duty & 3) << 6 | 0x30 | level, pitch & 255, pitch >> 8]
                     elif ch == 2:
-                        state[3:6] = [0xFF if level else 0x80, pitch & 255, pitch >> 8]
+                        state[6:9] = [0xFF if level else 0x80, pitch & 255, pitch >> 8]
                     else:
                         note = v["note"] + step.get(1, 0)
-                        state[6:8] = [0x30 | level, (note & 15) ^ 15 | (duty & 1) << 7]
+                        state[9:11] = [0x30 | level, (note & 15) ^ 15 | (duty & 1) << 7]
                 ticks.append(state)
     return ticks, rows * speed
-
-def convert():
-    """Assembly lines. Each pattern frame is a block of [ticks, mask, values] records ending in 0;
-    identical frames are stored once."""
-    ticks, size = simulate()
-    frames, order = [], []
-    for start in range(0, len(ticks), size):
-        records, state = [], None
-        for t in ticks[start:start + size]:
-            if t == state and records[-1][0] < 255:
-                records[-1][0] += 1
-                continue
-            changed = [i for i in range(REGS) if state is None or t[i] != state[i]]
-            records.append([1, sum(1 << i for i in changed)] + [t[i] for i in changed])
-            state = t
-        data = [b for r in records for b in r] + [0]
-        if data not in frames:
-            frames.append(data)
-        order.append(frames.index(data))
-    out = []
-    for n, data in enumerate(frames):
-        out.append(f"song_frame{n}:")
-        out += ["  .byte " + ",".join(map(str, data[i:i + 24])) for i in range(0, len(data), 24)]
-    out.append(f"SONG_LENGTH = {len(order)}")
-    out.append("order_lo: .byte " + ",".join(f"<song_frame{i}" for i in order))
-    out.append("order_hi: .byte " + ",".join(f">song_frame{i}" for i in order))
-    print(f"song: {len(ticks) / 60.1:.0f} s, {sum(map(len, frames))} bytes, {len(frames)} distinct frames")
-    return out

@@ -295,7 +295,7 @@
     "button": "A",
     "strength": "weak"
    },
-   "damage": 5,
+   "damage": 3,
    "steps": [
     [
      "jab_a",
@@ -317,7 +317,7 @@
     "button": "A",
     "strength": "strong"
    },
-   "damage": 10,
+   "damage": 6,
    "steps": [
     [
      "jab_a",
@@ -339,7 +339,7 @@
     "button": "B",
     "strength": "weak"
    },
-   "damage": 7,
+   "damage": 4,
    "steps": [
     [
      "knee",
@@ -361,7 +361,7 @@
     "button": "B",
     "strength": "strong"
    },
-   "damage": 13,
+   "damage": 8,
    "steps": [
     [
      "knee",
@@ -383,7 +383,7 @@
     "button": "A",
     "strength": "weak"
    },
-   "damage": 4,
+   "damage": 2,
    "steps": [
     [
      "crouch",
@@ -405,7 +405,7 @@
     "button": "A",
     "strength": "strong"
    },
-   "damage": 9,
+   "damage": 5,
    "steps": [
     [
      "crouch",
@@ -427,7 +427,7 @@
     "button": "B",
     "strength": "weak"
    },
-   "damage": 6,
+   "damage": 4,
    "steps": [
     [
      "crouch",
@@ -449,7 +449,7 @@
     "button": "B",
     "strength": "strong"
    },
-   "damage": 12,
+   "damage": 7,
    "steps": [
     [
      "crouch",
@@ -471,7 +471,7 @@
     "button": "A",
     "strength": "weak"
    },
-   "damage": 6,
+   "damage": 4,
    "steps": [
     [
      "jpunch",
@@ -485,7 +485,7 @@
     "button": "A",
     "strength": "strong"
    },
-   "damage": 11,
+   "damage": 7,
    "steps": [
     [
      "jpunch2",
@@ -499,7 +499,7 @@
     "button": "B",
     "strength": "weak"
    },
-   "damage": 8,
+   "damage": 5,
    "steps": [
     [
      "jkick",
@@ -513,7 +513,7 @@
     "button": "B",
     "strength": "strong"
    },
-   "damage": 13,
+   "damage": 8,
    "steps": [
     [
      "jkick2",

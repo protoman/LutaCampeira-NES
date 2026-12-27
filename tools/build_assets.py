@@ -75,7 +75,26 @@ def cut(px, h, origin, under=False):
     """Sprites for one pose. Each row and the headband start at their own left edge."""
     parts = []
     white = [(x, y) for (x, y), v in px.items() if v in (4, 6)]
-    if white:
+    if white and under:
+        # the bosses' hair, tie and blade can be anywhere in the figure: as many rows as needed
+        left = dict(px)
+        while white:
+            y0 = min(y for _, y in white)
+            row = [(x, y) for x, y in white if y < y0 + 16]
+            x = min(x for x, _ in row)
+            while x <= max(x for x, _ in row):
+                t = tile(left, x, y0, WHITE)
+                if any(t):
+                    parts.append((x - origin, y0 - h, t, 1))
+                x += 8
+            white = [p for p in white if p[1] >= y0 + 16]
+        # a blade is only in this layer: without it and its outline the body needs fewer sprites
+        blade = {p for p, v in px.items() if v == 6}
+        def near(p, values):
+            return any(px.get((p[0] + i, p[1] + j)) in values for i in (-1, 0, 1) for j in (-1, 0, 1))
+        px = {p: v for p, v in px.items()
+              if not (p in blade and not near(p, (2, 3))) and not (v == 1 and near(p, (6,)) and not near(p, (2, 3, 4)))}
+    elif white:
         x0, y0 = min(x for x, _ in white), min(y for _, y in white)
         for x in range(x0, max(x for x, _ in white) + 1, 8):
             parts.append((x - origin, y0 - h, tile(px, x, y0, WHITE), 1))
@@ -138,8 +157,14 @@ CUT = {n: json.loads(Path(f"art/poses/{n}.json").read_text())
 for orb in [o for c in CUT.values() for o in c["orbs"]]:
     opx = {(x, y): orb[y][x] for x in range(16) for y in range(16)}
     banks[0] += [tile(opx, 0, 0, BODY), tile(opx, 8, 0, BODY)]
+# the star of a dizzy head, in the fighter's light colour
+star = ["...33...", "...33...", ".333333.", "..3333..", "..3333..", ".33..33.", "........"]
+STAR_TILE = len(banks[0]) * 2 + 1
+banks[0] += [small(star)]
+assert len(banks[0]) <= BANK_SIZE, "effects bank is full"
 
 moves, infos, special, chars = [], [], [], []
+glow = []        # moves during which the fighter shines purple: Puton's flying ram
 MOTIONS = [None, "qcf", "qcb", "dp", "charge_b_f", "charge_d_u", "mash"]
 STANCES = ["stand", "crouch", "jump"]
 SPECIAL_SIZE = len(STANCES) * 2 * len(MOTIONS) * 2
@@ -204,6 +229,7 @@ for c, F in enumerate(FIGHTERS):
 
     own = [0] * SPECIAL_SIZE
     for m, mv in F["moves"].items():
+        glow.append(int(F["id"] == "puton" and m.startswith("ram_")))
         moves.append(dict(mv, steps=[(frame(f), t) for f, t in mv["steps"]]))
         inp = mv["input"]
         for stance in ([inp["stance"]] if "stance" in inp else ["stand", "crouch"]):
@@ -236,7 +262,7 @@ def table(label, values):
         out.append((f"{label}: " if i == 0 else "  ") + ".byte " + ",".join(values[i:i + 16]))
 
 F = FIGHTERS[0]
-out += [f"NUM_CHARS = {len(FIGHTERS)}", f"EFFECTS_BANK = {FIRST_BANK}"]
+out += [f"NUM_CHARS = {len(FIGHTERS)}", f"EFFECTS_BANK = {FIRST_BANK}", f"STAR_TILE = {STAR_TILE}"]
 out.append(f"GRAV = {int(F['gravity'] * 256)}")
 out += [f"HOLD_TICKS = {F.get('hold_ticks', 8)}", f"HEALTH = {F['health']}",
         f"WINDOW = {F.get('motion_window', 10)}",
@@ -267,6 +293,7 @@ for F in FIGHTERS:
 for r, values in roles.items():
     table(f"cpu_{r}", values)
 table("move_knock", [int(bool(m["input"].get("motion")) and m["input"]["strength"] == "strong") for m in moves])
+table("move_glow", glow)
 table("move_air", [int(m["input"].get("stance") == "jump") for m in moves])
 for i, m in enumerate(moves):
     table(f"move{i}", [v for step in m["steps"] for v in step] + [255])

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Stage music -> build/music.inc. Gaucho: the MIDI file, converted here (four APU voices).
-Korea: the FamiTracker module, converted by ftm_music.py. Argument: stage name.
+The other stages: see songs.py.
 
 Channel use is set for this file: accordion lead (MIDI channels 3 and 4), guitars (0, 2),
 bass (1), drums (9). Timing is kept to the nearest video frame."""
@@ -130,8 +130,8 @@ def periods(divider):
     return [min(2047, round(1789773 / (divider * 440 * 2 ** ((m - 69) / 12))) - 1) for m in range(24, 97)]
 
 def main():
-    import ftm_music
-    out, stage = ftm_music.convert(), "gaucho"
+    import songs
+    out, stage = [], "gaucho"
     have = Path(SONG[stage]).exists()
     if have:
         notes, tempos, div = parse(SONG[stage])
@@ -155,6 +155,7 @@ def main():
             table = periods(divider)
             out.append(f"{label}_lo: .byte " + ",".join(str(v & 255) for v in table))
             out.append(f"{label}_hi: .byte " + ",".join(str(v >> 8) for v in table))
+    out += songs.build(have)
     Path("build/music.inc").write_text(f"HAS_NOTES = {int(have)}\n" + "\n".join(out) + "\n")
 
 main()
