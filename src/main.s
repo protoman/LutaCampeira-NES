@@ -18,7 +18,7 @@ PRESIDENT = 8        ; the first boss: the three have their own colours
 CARD_CHR = 2         ; $5130: the result cards sit 512 KB further on
 FIGHTER = 7          ; his can is drawn in the body colours
 
-END_HACK = 0         ; TEMPORARY, for testing the endings; set to 0 to remove
+END_HACK = 1         ; TEMPORARY, for testing the endings; set to 0 to remove
 BTN_A = $80
 BTN_START = $10
 BTN_LEFT = $02
