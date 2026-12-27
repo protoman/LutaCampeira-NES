@@ -6,6 +6,8 @@ Eight fighters, each with a home stage. Weak and strong attacks, motion, charge
 and repeated-press specials, blocking, knockdowns, rounds, result screens, sound
 effects and a computer opponent that gets harder as you go.
 
+**This game is a parody. It contains adult themes. Not for minors/underage.**
+
 ## Building
 
 Needs `cc65`, `make`, Python 3 with Pillow, NumPy and SciPy, and FCEUX to run.
@@ -31,12 +33,12 @@ back, then forward; `charge ^` is hold down, then up; `tap` is press repeatedly.
 |-----------|----------------|--------------|---------------------|
 | Taekwon   | qcf + A        | dp + A       | qcb + B             |
 | Rodrigo   | charge > + A   | charge ^ + B |                     |
-| Cosplayer | qcf + A        | dp + A       | qcb + B             |
-| Capoeira  | qcf + A        | dp + B       | qcb + B             |
+| Hina      | qcf + A        | dp + A       | qcb + B             |
+| Xangô     | qcf + A        | dp + B       | qcb + B             |
 | Potira    | qcf + A        | dp + A       | qcb + B             |
-| Trucker   | charge > + A (tyre roll) | charge ^ + B | tap A     |
+| Buddy     | charge > + A (tyre roll) | charge ^ + B | tap A     |
 | Huang     | charge > + A   | charge ^ + B | tap A               |
-| Fighter   | qcf + A        | dp + A       | qcb + B             |
+| Mané      | qcf + A        | dp + A       | qcb + B             |
 
 ## Layout
 

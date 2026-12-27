@@ -2,7 +2,6 @@
 """art/post_fight.png portraits plus redrawn captions -> the four cards shown after a match.
 
 Each card is 14x24 tiles, stored unshared and in order, so only its attribute bytes go to PRG."""
-import itertools
 import numpy as np
 from pathlib import Path
 from PIL import Image, ImageDraw
@@ -22,8 +21,11 @@ FONT = {k: v.split() for k, v in {
  "T": "11111 00100 00100 00100 00100 00100 00100", "U": "10001 10001 10001 10001 10001 10001 01110",
  "V": "10001 10001 10001 10001 10001 01010 00100", "W": "10001 10001 10001 10101 10101 11011 10001",
  "X": "10001 01010 00100 00100 00100 01010 10001", "Y": "10001 10001 01010 00100 00100 00100 00100",
+ "-": "00000 00000 00000 01110 00000 00000 00000",
  "!": "00100 00100 00100 00100 00100 00000 00100", ".": "00000 00000 00000 00000 00000 00000 00100"}.items()}
-FONT["Ú"] = FONT["U"]
+FONT.update({"Ú": FONT["U"], "É": FONT["E"], "Ô": FONT["O"]})
+# the mark above each accented letter, as blocks of the letter's own size
+ACCENTS = {"Ú": [(3, -2), (2, -1)], "É": [(3, -2), (2, -1)], "Ô": [(2, -2), (1, -1), (3, -1)]}
 
 def width(s, k):
     return (sum(6 if c != " " else 4 for c in s) - 1) * k
@@ -35,8 +37,8 @@ def text(d, y, s, k):
             for col, bit in enumerate(bits):
                 if bit == "1":
                     d.rectangle([x + col * k, y + row * k, x + col * k + k - 1, y + row * k + k - 1], fill=(252, 252, 252))
-        if ch == "Ú":
-            d.line([x + 2 * k, y - 2 * k + 1, x + 3 * k, y - 2 * k], fill=(252, 252, 252))
+        for col, row in ACCENTS.get(ch, []):
+            d.rectangle([x + col * k, y + row * k, x + col * k + k - 1, y + row * k + k - 1], fill=(252, 252, 252))
         x += (6 if ch != " " else 4) * k
 
 src = Image.open("art/post_fight.png").convert("RGB")
@@ -46,27 +48,31 @@ CAPTIONS = [("TAEKWON", "WINS!", ["YOU ARE THE", "CHAMPION!"]),
             ("TAEKWON", "LOSES...", ["BETTER LUCK", "NEXT TIME!"]),
             ("RODRIGO", "WINS!", ["VIVA O GAÚCHO!"]),
             ("RODRIGO", "LOSES...", ["VOLTE MAIS", "FORTE!"]),
-            ] + [(n, v, l) for n in ("COSPLAYER", "CAPOEIRA", "POTIRA", "TRUCKER", "HUANG")
+            ] + [(n, v, l) for n in ("HINA", "XANGÔ", "POTIRA", "BUDDY", "HUANG")
                  for v, l in (("WINS!", ["YOU ARE THE", "CHAMPION!"]), ("LOSES...", ["BETTER LUCK", "NEXT TIME!"]))]
-BOSSES = [("PRESIDENT", 48), ("BILLIONAIRE", 563), ("PUTON", 1057)]     # and their portraits' x
-CAPTIONS += [("FIGHTER", "WINS!", ["YOU ARE THE", "CHAMPION!"]), ("FIGHTER", "LOSES...", ["BETTER LUCK", "NEXT TIME!"])]
+BOSSES = ["SLEEPY-D", "MOSCA", "PUTON"]
+# art/bosses_win_loose_cards.png: the picture inside each frame, win then lose, in the same order.
+# The sheet's own captions are not used.
+BOSS_ART = [(76,22,463,330), (90,542,440,822), (585,22,945,330), (578,542,950,822),
+            (1085,22,1455,330), (1085,542,1455,822)]
+CAPTIONS += [("MANÉ", "WINS!", ["YOU ARE THE", "CHAMPION!"]), ("MANÉ", "LOSES...", ["BETTER LUCK", "NEXT TIME!"])]
 MINE = [(18,99,250,376), (272,99,503,376)]    # Fighter, in win_loose_poses.png
 # portraits in art/sprites/win_loose_poses.png, win then lose, in the same order
 FACES = [(1040,99,1267,376), (1293,99,1515,376), (533,539,757,804), (782,539,1006,804),
          (1043,539,1267,804), (1293,539,1515,804)]
 # art/wine_loose_trucker_spy.png, top row: the same order
 NEW = [(33,33,367,440), (412,33,747,440), (793,33,1133,440), (1176,33,1510,440)]
-CAPTIONS += [(n, v, l) for n, _ in BOSSES
+CAPTIONS += [(n, v, l) for n in BOSSES
              for v, l in (("WINS!", ["YOU ARE THE", "CHAMPION!"]), ("LOSES...", ["BETTER LUCK", "NEXT TIME!"]))]
 cards = []
 for n, (name, verdict, lines) in enumerate(CAPTIONS):
     im = Image.new("RGB", (COLS * 8, ROWS * 8))
     d = ImageDraw.Draw(im)
     d.rectangle([0, 0, 111, 127], fill=(252, 252, 252))
-    if name in dict(BOSSES):      # no victory or defeat art yet: the portrait does for both
-        x = dict(BOSSES)[name]
-        face = Image.open("art/backgrounds/villains.png").convert("RGB").crop((x, 340, x + 430, 752))
-    elif name == "FIGHTER":
+    if name in BOSSES:
+        face = Image.open("art/bosses_win_loose_cards.png").convert("RGB").crop(
+            BOSS_ART[BOSSES.index(name) * 2 + (verdict != "WINS!")])
+    elif name == "MANÉ":
         face = Image.open("art/sprites/win_loose_poses.png").convert("RGB").crop(MINE[n % 2])
     elif n < len(BOXES):
         x0, x1 = BOXES[n]
@@ -75,8 +81,13 @@ for n, (name, verdict, lines) in enumerate(CAPTIONS):
         face = Image.open("art/wine_loose_trucker_spy.png").convert("RGB").crop(NEW[n - len(BOXES) - len(FACES)])
     else:
         face = Image.open("art/sprites/win_loose_poses.png").convert("RGB").crop(FACES[n - len(BOXES)])
-    face = face.resize((54, 63), Image.NEAREST).resize((108, 126), Image.NEAREST)
-    im.paste(face, (2, 1))
+    # the boss pictures are wider than the others: keep their shape and continue the blue above them
+    h = 63 if name not in BOSSES else round(54 * face.height / face.width)
+    blue = (0, 112, 236)          # NES $11
+    face = face.resize((54, h), Image.NEAREST).resize((108, h * 2), Image.NEAREST)
+    if name in BOSSES:
+        d.rectangle([2, 1, 109, 126], fill=blue)
+    im.paste(face, (2, 127 - h * 2))
     d.rectangle([0, 132, 111, 191], outline=(252, 252, 252))
     text(d, 136, name, 2 if width(name, 2) <= 108 else 1)
     text(d, 152, verdict, 2)
@@ -97,28 +108,14 @@ def dist(px, c):
 pix = np.concatenate([np.array(c, float).reshape(ROWS, 8, COLS, 8, 3).swapaxes(1, 2).reshape(-1, 64, 3) for c in cards])
 black = dist(pix, (0, 0, 0))
 err = np.stack([dist(pix, NES[c]) for c in codes])
-triples = list(itertools.combinations(range(len(codes)), 3))
-
-def best_palette(members):
-    e, k = err[:, members].reshape(len(codes), -1), black[members].ravel()
-    u, weight = np.unique(np.vstack([e, k]).T, axis=0, return_counts=True)
-    e, k, weight = u[:, :-1].T.astype(np.float32), u[:, -1].astype(np.float32), weight.astype(np.float32)
-    scores = [np.minimum(np.minimum(e[a], e[b]), np.minimum(e[c], k)) @ weight for a, b, c in triples]
-    return triples[int(np.argmin(scores))]
-
 def cost(pal):
     return np.minimum(err[list(pal)].min(axis=0), black).sum(axis=1)
 
 def index(*c):
     return tuple(codes.index(v) for v in c)
 
-pals = [index(0x11, 0x27, 0x1A), index(0x02, 0x07, 0x27), index(0x16, 0x37, 0x27), index(0x00, 0x11, 0x30)]
-for _ in range(8):
-    owner = np.stack([cost(p) for p in pals]).argmin(axis=0)
-    new = [best_palette(np.where(owner == k)[0]) if (owner == k).any() else pals[k] for k in range(4)]
-    if new == pals:
-        break
-    pals = new
+# fixed, so that changing one card's picture leaves the colours of the others alone
+pals = [index(0x11, 0x28, 0x1A), index(0x01, 0x17, 0x28), index(0x16, 0x27, 0x30), index(0x01, 0x11, 0x30)]
 owner = np.stack([cost(p) for p in pals]).argmin(axis=0)
 
 chr_data, ex = bytearray(), bytearray()

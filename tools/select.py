@@ -24,11 +24,17 @@ FONT = {k: v.split() for k, v in {
  "O": "01110 10001 10001 10001 10001 10001 01110", "S": "01111 10000 10000 01110 00001 00001 11110",
  "T": "11111 00100 00100 00100 00100 00100 00100", "U": "10001 10001 10001 10001 10001 10001 01110",
  "W": "10001 10001 10001 10101 10101 11011 10001", "Y": "10001 10001 01010 00100 00100 00100 00100",
- "?": "01110 10001 00001 00010 00100 00000 00100"}.items()}
+ "?": "01110 10001 00001 00010 00100 00000 00100",
+ "X": "10001 01010 00100 00100 00100 01010 10001", "-": "00000 00000 00000 01110 00000 00000 00000"}.items()}
+# accented letters: the plain one, and two dots rows above it
+ACCENTS = {"É": ("E", [(3, -2), (2, -1)]), "Ô": ("O", [(2, -2), (1, -1), (3, -1)])}
 
 def text(d, x, y, s, fill):
     for ch in s:
-        for row, bits in enumerate(FONT.get(ch, [])):
+        base, marks = ACCENTS.get(ch, (ch, []))
+        for dx, dy in marks:
+            d.point((x + dx, y + dy), fill=fill)
+        for row, bits in enumerate(FONT.get(base, [])):
             for col, bit in enumerate(bits):
                 if bit == "1":
                     d.point((x + col, y + row), fill=fill)
@@ -45,11 +51,11 @@ d = ImageDraw.Draw(screen)
 screen.paste(src.crop((24, 18, 1492, 112)).resize((248, 24), Image.NEAREST), (4, 16))
 
 SX, SY = (74, 431, 788, 1150), (150, 538)          # card interiors in the mockup
-cards = [("TAEKWON", (SX[0], SY[0])), ("FIGHTER", (SX[1], SY[0])), ("TRUCKER", (SX[2], SY[0])),
-         ("COSPLAYER", (SX[3], SY[0])), ("RODRIGO", (SX[0], SY[1])), ("HUANG", (SX[1], SY[1])),
-         ("CAPOEIRA", (SX[2], SY[1])), ("POTIRA", (SX[3], SY[1]))]
+cards = [("TAEKWON", (SX[0], SY[0])), ("MANÉ", (SX[1], SY[0])), ("BUDDY", (SX[2], SY[0])),
+         ("HINA", (SX[3], SY[0])), ("RODRIGO", (SX[0], SY[1])), ("HUANG", (SX[1], SY[1])),
+         ("XANGÔ", (SX[2], SY[1])), ("POTIRA", (SX[3], SY[1]))]
 villains = Image.open("art/backgrounds/villains.png").convert("RGB")
-cards += [("PRESIDENT", (48, 340)), ("BILLIONAIRE", (563, 340)), ("PUTON", (1057, 340))]
+cards += [("SLEEPY-D", (48, 340)), ("MOSCA", (563, 340)), ("PUTON", (1057, 340))]
 FACE_H = CARD_H - 15
 for i, (name, (sx, sy)) in enumerate(cards):
     x, y = CARDS_XY[i]

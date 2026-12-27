@@ -25,7 +25,7 @@ def glide(vx, until, start=1, height=1):
 LEAP = [["coil", 4], ["leap", 5], ["rise", 14], ["fall", 255], ["crouch", 14]]
 
 BOSSES = {
- "president": dict(name="President", walk=1.0, jump=4.25, box=dict(leap=("b2", [-2, 28, 18, 26]), rise=("b4", [-6, 26, 20, 28]), fall=("b4", None)),
+ "president": dict(name="Sleepy-D", walk=1.0, jump=4.25, box=dict(leap=("b2", [-2, 28, 18, 26]), rise=("b4", [-6, 26, 20, 28]), fall=("b4", None)),
     frames=dict(set_a=("a1", None), dash=("a2", None), smash=("a3", [4, 8, 28, 24]), dash_end=("a4", None), coil=("b1", None),
                 turn=("c1", None), spin=("c2", [-22, 14, 44, 24]), blow=("c3", [2, 16, 28, 22]), settle=("c4", None)),
     moves={**both("dash", "A", "charge_b_f", (13, 17), [["set_a", 6], ["dash", 8], ["smash", 14], ["dash_end", 12]],
@@ -33,7 +33,7 @@ BOSSES = {
            **both("butt", "B", "charge_d_u", (13, 18), LEAP, {"from": 1, "vx": .5, "vy": 3.25}, {"from": 1, "vx": .75, "vy": 4.25}),
            **both("turn", "B", "charge_b_f", (15, 20), [["turn", 10], ["spin", 8], ["blow", 12], ["settle", 12]],
                   glide(1.5, 3), glide(2.0, 3))}),
- "billionaire": dict(name="Billionaire", walk=1.5, jump=5.0, box=dict(leap=("b2", None), rise=("b3", None), fall=("b5", [-2, 4, 28, 24])),
+ "billionaire": dict(name="Mosca", walk=1.5, jump=5.0, box=dict(leap=("b2", None), rise=("b3", None), fall=("b5", [-2, 4, 28, 24])),
     frames=dict(tuck=("a1", None), roll_a=("a2", [-12, 2, 26, 26]), roll_b=("a3", [-12, 2, 26, 26]), roll_end=("a4", [6, 16, 24, 14]),
                 coil=("b1", None), lean=("c1", None), flip_a=("c2", [-4, 18, 28, 30]), flip_b=("c3", [-12, 10, 28, 36]), land=("c4", None)),
     moves={**both("roll", "A", "charge_b_f", (12, 16), [["tuck", 6]] + [["roll_a", 5], ["roll_b", 5]] * 4 + [["roll_end", 12]],

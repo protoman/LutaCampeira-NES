@@ -39,9 +39,11 @@ build/music.inc: tools/midi_music.py tools/ftm_music.py $(wildcard art/music/mil
 $(ROM): build/music.inc src/player.inc src/cpu.inc
 art/poses/800.png: art/sprites/fighter.png tools/cut_fighter.py
 	python3 tools/cut_fighter.py fighter
-build/post.inc build/post_chr.bin build/post_ex.bin &: art/post_fight.png art/sprites/win_loose_poses.png art/wine_loose_trucker_spy.png art/backgrounds/villains.png tools/post_fight.py
+build/end.inc: data/endings.json tools/endings.py $(shell sed -n 's/.*"art": "\(.*\)".*/\1/p' data/endings.json)
+	python3 tools/endings.py
+build/post.inc build/post_chr.bin build/post_ex.bin &: art/post_fight.png art/sprites/win_loose_poses.png art/wine_loose_trucker_spy.png tools/post_fight.py art/bosses_win_loose_cards.png
 	python3 tools/post_fight.py
-$(ROM): build/post.inc build/post_chr.bin build/post_ex.bin
+$(ROM): build/post.inc build/post_chr.bin build/post_ex.bin build/end.inc
 $(ROM): build/meta.inc src/main.s src/sfx.inc src/mmc5.cfg build/data.inc build/sprites.bin $(STAGE_OUT)
 	ca65 -g -I . -o build/main.o src/main.s
 	ld65 -C src/mmc5.cfg -Ln build/labels.txt -o $@ build/main.o

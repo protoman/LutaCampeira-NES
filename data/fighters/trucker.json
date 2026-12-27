@@ -1,6 +1,6 @@
 {
  "id": "trucker",
- "name": "Trucker",
+ "name": "Buddy",
  "walk_speed": 1.0,
  "health": 100,
  "jump_velocity": 4.25,

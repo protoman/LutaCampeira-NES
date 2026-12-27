@@ -18,6 +18,7 @@ PRESIDENT = 8        ; the first boss: the three have their own colours
 CARD_CHR = 2         ; $5130: the result cards sit 512 KB further on
 FIGHTER = 7          ; his can is drawn in the body colours
 
+END_HACK = 1         ; TEMPORARY, for testing the endings; set to 0 to remove
 BTN_A = $80
 BTN_START = $10
 BTN_LEFT = $02
@@ -46,6 +47,15 @@ BTN_B = $40
   .incbin "build/sprites.bin"
 .segment "CARDCHR"
   .incbin "build/post_chr.bin"
+  .incbin "build/end_chr.bin"       ; 128 KB into CHR2
+.segment "ENDS0"
+  .incbin "build/end_prg0.bin"
+.segment "ENDS1"
+  .incbin "build/end_prg1.bin"
+.segment "ENDS2"
+  .incbin "build/end_prg2.bin"
+.segment "ENDS3"
+  .incbin "build/end_prg3.bin"
 
 .zeropage
 frame_done: .res 1
@@ -79,7 +89,9 @@ sptr:       .res 2       ; this character's special-move table
 shot_pal:   .res 2       ; sprite palette of each fighter's projectile
 banks:      .res 2       ; sprite CHR bank of each fighter
 jvx:        .res 2       ; jump drift: 0 none, 1 right, 2 left
-mode:       .res 1       ; 0 selection screen, 1 fight, 2 result, 3 title
+mode:       .res 1       ; 0 selection screen, 1 fight, 2 result, 3 title, 4 ending
+end_at:     .res 1       ; ending screen being shown
+end_left:   .res 1       ; screens of this ending still to see
 cursor:     .res 2       ; card 0..7 of each player
 ready_p:    .res 2       ; player confirmed
 countdown:  .res 1
@@ -195,6 +207,7 @@ beaten:     .res NUM_CHARS   ; who player 1 has beaten
 .include "src/cpu.inc"
 .segment "CODE"
 .include "build/post.inc"
+.include "build/end.inc"
 card_left:  .byte 1, 17              ; result card columns (read with the load bank mapped)
 
 sequences: .byte 2,3,6, 2,1,4, 6,2,3      ; qcf, qcb, dp
@@ -2054,6 +2067,20 @@ winners:
 shown:
   jmp build_oam
 finished:
+.if ::END_HACK
+  lda versus         ; testing: one round won by player 1 shows the ending at once
+  bne no_hack
+  lda wins
+  beq no_hack
+  ldy f_char
+  lda end_first,y
+  bmi no_hack        ; no ending for this fighter: the match goes on
+  sta end_at
+  lda end_count,y
+  sta end_left
+  jmp load_ending
+no_hack:
+.endif
   lda wins
   cmp #WINS_NEEDED
   bcs match
@@ -2220,8 +2247,15 @@ find:
   iny
   cpy #NUM_CHARS
   bne find
+  ldy f_char         ; champion: this fighter's ending, if there is one yet
+  lda end_first,y
+  bmi menu
+  sta end_at
+  lda end_count,y
+  sta end_left
+  jmp load_ending
 menu:
-  jmp load_select    ; lost, two players, or champion
+  jmp load_select    ; lost, two players, or champion without an ending
 found:
   lda char_card,y
   sta cursor+1
@@ -2312,6 +2346,105 @@ put:
   bpl :-
   lda #$A0           ; NMI on, 8x16 sprites
   sta $2000
+  rts
+.endproc
+
+; Screen end_at of an ending: 1 KB of names, 1 KB of extended attributes, the palette.
+.proc load_ending
+  jsr screen_off
+  jsr music_stop
+  ldx end_at
+  lda end_window,x
+  sta $5130
+  lda end_bank,x
+  sta $5115
+  lda end_lo,x
+  sta ptr
+  lda end_hi,x
+  sta ptr+1
+  ldx #0             ; no sprites
+  lda #$FF
+: sta OAM,x
+  inx
+  bne :-
+  lda #$20
+  sta $2006
+  lda #0
+  sta $2006
+  lda #2             ; ExRAM as plain RAM while filling it
+  sta $5104
+  ldx #4
+  ldy #0
+names:
+  lda (ptr),y
+  sta $2007
+  iny
+  bne names
+  inc ptr+1
+  dex
+  bne names
+  lda #0
+  sta tmp
+  lda #$5C
+  sta tmp+1
+  ldx #4
+attributes:
+  lda (ptr),y
+  sta (tmp),y
+  iny
+  bne attributes
+  inc ptr+1
+  inc tmp+1
+  dex
+  bne attributes
+  lda #$3F
+  sta $2006
+  lda #0
+  sta $2006
+colours:
+  lda (ptr),y
+  sta $2007
+  iny
+  cpy #16
+  bne colours
+  lda #BANK_PLAY
+  sta $5115
+  lda #1
+  sta $5104
+  lda #4
+  sta mode
+  lda #0
+  sta post_t
+  jmp screen_on
+.endproc
+
+; A or Start turns the page, after a moment so a held button does not skip it.
+.proc end_tick
+  jsr read_pads
+  lda post_t
+  cmp #90
+  bcs ready
+  inc post_t
+  rts
+ready:
+  lda prev
+  eor #$FF
+  and pad
+  and #(BTN_A|BTN_START)
+  beq done
+  lda end_left
+  beq warned
+  dec end_left
+  beq over
+  inc end_at
+  jmp load_ending
+over:
+  jmp load_select
+warned:
+  lda #0             ; the title's tiles are in the first 256 KB again
+  sta $5130
+  jmp load_title
+done:
   rts
 .endproc
 
@@ -2937,7 +3070,11 @@ colours:
   lda #EFFECTS_BANK  ; in slot 2
   sta $5125
   jsr sfx_init
-  jsr load_title
+  lda #WARN_SCREEN   ; the adults-only warning comes before the title
+  sta end_at
+  lda #0             ; no screens of an ending: the title is next
+  sta end_left
+  jsr load_ending
   cli
 forever:
   lda frame_done
@@ -2948,6 +3085,8 @@ forever:
   beq fight
   cmp #3
   beq title
+  cmp #4
+  beq ending
   jsr post_tick
   jmp ran
 menu:
@@ -2955,6 +3094,9 @@ menu:
   jmp ran
 title:
   jsr title_tick
+  jmp ran
+ending:
+  jsr end_tick
   jmp ran
 fight:
   jsr tick

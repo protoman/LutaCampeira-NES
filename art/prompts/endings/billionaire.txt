@@ -1,0 +1,55 @@
+I am attaching one reference picture of two characters from my fighting game.
+The TOP row is the main character, Mosca. The BOTTOM row is Huang, who appears
+in scene 2. Each row shows the portrait (face) on the left and the standing pose
+(body, proportions, clothes) on the right.
+Draw this
+character's ENDING: a two-scene story picture for the NES (1985 console). It
+must look like real NES art, because it will be converted to the console's
+limits.
+
+THE CHARACTER
+Mosca, a tech billionaire: short brown hair, dark jacket, dark shirt. A cartoon satire figure. In scene 2 there are also two other people, described there.
+Keep the same face, hair, body shape and colours as the reference picture, drawn
+larger and with more detail. Keep the character identical in both scenes.
+
+SCENE 1 (top panel)
+Mosca, ruined, sits on the floor of an empty office with his trouser pockets turned out, a few coins and a falling chart line on the wall.
+
+SCENE 2 (bottom panel)
+A White House made entirely of gold, grand entrance hall. Mosca, shabby, stands at the door asking for help, shocked: waiting for him inside is Huang, the Huang of the reference picture, an adult woman with dark hair in buns, confident and smiling, in a glamorous long white nightgown that allows to see through and reveals a sexy red lingerie with garter belt and thigh-high stockings, sitting in a golden armchair.
+
+SIZE AND LAYOUT
+- One image of 1024x1536 pixels (portrait), solid black background.
+- Scene 1 is a 1024x576 rectangle at the very top.
+- Then a solid black gap 64 pixels high.
+- Scene 2 is a 1024x576 rectangle below the gap.
+- Everything else is solid black and empty.
+- NO text, letters, numbers, speech bubbles, logos, flags with writing, frames
+  or panel numbers anywhere. The story text is added later by the game.
+
+PIXELS
+- Each scene is really 256x144 game pixels, enlarged exactly 4 times. Every
+  game pixel is a sharp 4x4 block, aligned to that grid.
+- No anti-aliasing, gradients, blur, glow, soft shadows or transparency. For a
+  middle tone use a checkerboard of two colours, in large areas only.
+
+COLOUR LIMITS (the most important part)
+- Imagine each scene cut into squares of 32x32 pixels (8x8 game pixels).
+- Each square may contain BLACK plus at most 3 other colours, and those 3 must
+  all come from ONE of these groups:
+    Group A: brown #7D0800, orange skin #FF9A38, light skin #FFDBAA
+    Group B: orange-brown #CB4D0C, yellow #F3BE3C, white #FFFFFF
+    Group C: navy #241C8E, dark grey #757575, light grey #BEBEBE
+    Group D: dark red #AA0010, red #DB2800, yellow #F3BE3C
+- Use only these colours and black #000000. No other shades.
+- Change from one group to another along black outlines or across wide flat
+  areas, never in the middle of small details. For example, keep a face inside
+  squares of the skin group, with black or flat background around it.
+
+STYLE
+- Thick black outlines, large flat areas, few small details.
+- Big readable figures: in close shots a head at least 24 game pixels (96 image
+  pixels) tall.
+- Backgrounds with much less detail than the characters.
+- Everyone shown is an adult. These are original characters: do not copy any
+  character, costume, vehicle or logo from an existing film, series or game.

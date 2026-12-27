@@ -1,0 +1,54 @@
+I am attaching one reference picture of a character from my fighting game. It
+shows the portrait (face) on the left and the standing pose (body, proportions,
+clothes) on the right.
+Draw this
+character's ENDING: a two-scene story picture for the NES (1985 console). It
+must look like real NES art, because it will be converted to the console's
+limits.
+
+THE CHARACTER
+Taekwon, a young adult Korean martial artist in a green uniform with a black belt.
+Keep the same face, hair, body shape and colours as the reference picture, drawn
+larger and with more detail. Keep the character identical in both scenes.
+
+SCENE 1 (top panel)
+Back home in Seoul at sunset. Taekwon, seen from behind and slightly from the side, a travel bag over one shoulder, looks up at the tall needle tower on the city's hill. City roofs below.
+
+SCENE 2 (bottom panel)
+Closer shot. Taekwon turns around, surprised and smiling, as a cute young Korean woman in a simple yellow coat calls out and waves from a few steps away. The tower is small in the background.
+
+SIZE AND LAYOUT
+- One image of 1024x1536 pixels (portrait), solid black background.
+- Scene 1 is a 1024x576 rectangle at the very top.
+- Then a solid black gap 64 pixels high.
+- Scene 2 is a 1024x576 rectangle below the gap.
+- Everything else is solid black and empty.
+- NO text, letters, numbers, speech bubbles, logos, flags with writing, frames
+  or panel numbers anywhere. The story text is added later by the game.
+
+PIXELS
+- Each scene is really 256x144 game pixels, enlarged exactly 4 times. Every
+  game pixel is a sharp 4x4 block, aligned to that grid.
+- No anti-aliasing, gradients, blur, glow, soft shadows or transparency. For a
+  middle tone use a checkerboard of two colours, in large areas only.
+
+COLOUR LIMITS (the most important part)
+- Imagine each scene cut into squares of 32x32 pixels (8x8 game pixels).
+- Each square may contain BLACK plus at most 3 other colours, and those 3 must
+  all come from ONE of these groups:
+    Group A: brown #7D0800, orange skin #FF9A38, light skin #FFDBAA
+    Group B: dark green #005100, green #009600, light green #82D310
+    Group C: navy #241C8E, blue #0071EF, light blue #3CBEFF
+    Group D: dark red #AA0010, red #DB2800, yellow #F3BE3C
+- Use only these colours and black #000000. No other shades.
+- Change from one group to another along black outlines or across wide flat
+  areas, never in the middle of small details. For example, keep a face inside
+  squares of the skin group, with black or flat background around it.
+
+STYLE
+- Thick black outlines, large flat areas, few small details.
+- Big readable figures: in close shots a head at least 24 game pixels (96 image
+  pixels) tall.
+- Backgrounds with much less detail than the characters.
+- Everyone shown is an adult. These are original characters: do not copy any
+  character, costume, vehicle or logo from an existing film, series or game.

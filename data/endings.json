@@ -1,0 +1,104 @@
+{
+ "cosplayer": {
+  "art": "art/prompts/endings/cosplayer.png",
+  "text": [
+   ["HINA SPENDS THE PRIZE MONEY ON THE",
+    "COSPLAY SHE ALWAYS DREAMED OF."],
+   ["A NEW COSTUME, A HUNDRED PHOTOS, AND",
+    "THE BEST PART: SOMEONE TO SHARE THEM."]
+  ]
+ },
+ "indigena": {
+  "art": "art/prompts/endings/indigena.png",
+  "text": [
+   ["POTIRA RETURNS HOME A CHAMPION, AND",
+    "THE WHOLE VILLAGE DANCES ALL NIGHT."],
+   ["THEN THE INVADERS CAME FROM THE SKY.",
+    "THEY WILL NOT TRY THAT AGAIN."]
+  ]
+ },
+ "gaucho": {
+  "art": "art/prompts/endings/rodrigo2.png",
+  "text": [
+   ["AFTER THE LAST FIGHT, RODRIGO TAKES",
+    "THE LONG ROAD BACK TO THE PAMPAS."],
+   ["AT THE DOOR, BIBIANA WAS WAITING.",
+    "HE WILL NOT LEAVE SO SOON AGAIN."]
+  ]
+ },
+ "capoeira": {
+  "art": "art/prompts/endings/capoeira.png",
+  "text": [
+   ["BACK IN SALVADOR, XANGÔ WATCHES THE",
+    "BAIANAS WASH THE CHURCH STEPS."],
+   ["THEN A SPIRIT DESCENDS FROM THE SKY:",
+    "IT IS NOT OVER YET!"]
+  ]
+ },
+ "fighter": {
+  "art": "art/prompts/endings/fighter.png",
+  "text": [
+   ["THE CHAMPION, MANÉ, RIDES INTO THE",
+    "NIGHT OF THE BIG CITY."],
+   ["BUT THE CITY HAS OTHER KINGS.",
+    "TIME FOR ONE MORE FIGHT!"]
+  ]
+ },
+ "puton": {
+  "art": "art/prompts/endings/puton.png",
+  "extra": [24],
+  "favour": [24, 40],
+  "text": [
+   ["PUTON IS ARRESTED BY UKRAINE AND",
+    "SENTENCED TO LIFE IN PRISON."],
+   ["EVERY DAY, FOR THE REST OF HIS LIFE,",
+    "SHE STANDS THERE, LOOKING AT HIM."]
+  ]
+ },
+ "spy": {
+  "text": [
+   ["HUANG CHARMED THE RIGHT MAN AT THE",
+    "RIGHT TIME, AND THE CHIP WAS HERS."],
+   ["THE CIA CAME TOO LATE. SHE IS ALREADY",
+    "RUNNING, WITH THE GPU UNDER HER ARM."]
+  ]
+ },
+ "billionaire": {
+  "text": [
+   ["MOSCA LOST EVERY LAST COIN.",
+    "ONLY ONE PERSON CAN HELP HIM NOW."],
+   ["BUT IN THE GOLDEN WHITE HOUSE,",
+    "GUESS WHO WAS WAITING FOR HIM?"]
+  ]
+ },
+ "kwon": {
+  "art": "art/prompts/endings/taekwon.png",
+  "extra": [24],
+  "favour": [24],
+  "text": [
+   ["HOME AT LAST. TAEKWON LOOKS AT THE",
+    "TOWER HE MISSED SO MUCH."],
+   ["THEN A FAMILIAR VOICE CALLS HIS NAME.",
+    "SHE HAD BEEN WAITING FOR HIM."]
+  ]
+ },
+ "trucker": {
+  "art": "art/prompts/endings/trucker.png",
+  "text": [
+   ["BUDDY DRIVES ALL NIGHT WITH THE PRIZE",
+    "MONEY AND A LOT OF SLEEP TO CATCH UP."],
+   ["SOMEONE ELSE WANTED A CHAMPION.",
+    "NOBODY HAS SEEN THE TRUCK SINCE."]
+  ]
+ },
+ "president": {
+  "art": "art/prompts/endings/president.png",
+  "favour": [26, 42],
+  "text": [
+   ["SLEEPY-D TAKES A WELL DESERVED BATH",
+    "WITH ALL HIS HARD EARNED MONEY."],
+   ["THE FBI DID NOT AGREE ABOUT HOW",
+    "HARD HE HAD EARNED IT."]
+  ]
+ }
+}
