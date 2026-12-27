@@ -48,7 +48,10 @@ THROW_DAMAGE = 10
   sta paused
   sta timeup
   sta secs+1
-  lda #ROUND_TENS
+  ldx opt_time       ; chosen in the options
+  lda time_units,x
+  sta secs+1
+  lda time_tens,x
   sta secs
   lda #60
   sta sec_t
@@ -546,7 +549,7 @@ plain:
   jsr at_palette
   asl a              ; A = character: (character * 2 + player) * 3
   sta glow_at
-  txa
+  lda altc,x
   clc
   adc glow_at
   sta glow_at
@@ -644,7 +647,7 @@ done:
   bne over
   rts
 over:
-  jmp load_title
+  jmp game_over_done
 .endproc
 
 .segment "CODE"

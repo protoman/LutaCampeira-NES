@@ -75,7 +75,7 @@ for i, (name, (sx, sy)) in enumerate(cards):
     d.rectangle([mid - half, y + CARD_H - 13, mid + half - 1, y + CARD_H - 3], fill=(0, 0, 0))
     text(d, x + (CARD_W - width(name)) // 2, y + CARD_H - 11, name, (252, 252, 252))
 
-for x, letter, label, colour in ((64, "A", "SELECT", (216, 40, 0)), (144, "B", "BACK", (240, 188, 60))):
+for x, letter, label, colour in ((64, "A", "SELECT", (216, 40, 0)), (144, "B", "ALT - BACK", (240, 188, 60))):
     d.ellipse([x, 208, x + 12, 220], fill=colour)
     text(d, x + 4, 211, letter, (252, 252, 252))
     text(d, x + 18, 211, label, (252, 252, 252))

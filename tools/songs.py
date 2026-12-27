@@ -156,6 +156,7 @@ def build(have_midi):
             out.append(f"{label(n, c)}:")
             out += ["  .byte " + ", ".join(entries[j:j + 8]) for j in range(0, len(entries), 8)]
     out.append('.segment "CODE"')
+    out.append(f"NUM_SONGS = {len(names)}")
     out.append("song_table:  .byte " + ",".join(map(str, home)))
     out.append("song_blocks: .byte " + ",".join(str(songs[n][1]) for n in names))
     out.append("song_loop:   .byte " + ",".join(str(songs[n][2]) for n in names))

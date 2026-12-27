@@ -49,11 +49,15 @@ build/logo.inc build/logo_chr.bin build/logo_data.bin &: art/upperland_logo.png 
 $(ROM): build/logo.inc build/logo_chr.bin build/logo_data.bin
 build/hud.inc build/hud_chr.bin &: tools/hudfont.py tools/boldfont.py
 	python3 tools/hudfont.py
-$(ROM): build/hud.inc build/hud_chr.bin src/fight.inc
+$(ROM): build/hud.inc build/hud_chr.bin src/fight.inc src/save.inc
 $(ROM): build/meta.inc src/main.s src/sfx.inc src/mmc5.cfg build/data.inc build/sprites.bin $(STAGE_OUT)
 	ca65 -g -I . -o build/main.o src/main.s
 	ld65 -C src/mmc5.cfg -Ln build/labels.txt -o $@ build/main.o
 run: $(ROM)
 	QT_QPA_PLATFORM=xcb fceux $(ROM)
+$(ROM): build/menu.inc src/menu.inc src/save.inc
+build/menu.inc: tools/menu.py tools/hudfont.py build/post.inc
+	python3 tools/menu.py
+
 clean:
 	rm -rf build/*

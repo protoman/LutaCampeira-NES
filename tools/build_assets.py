@@ -47,12 +47,52 @@ def tile(px, x0, y0, want):
 
 BODY, WHITE = {1: 1, 2: 2, 3: 3}, {4: 3, 6: 2}
 
+def squeeze(px, h, top, under):
+    """Saves a sprite where a row of sprites is only one or two pixels too wide, without
+    cutting the edge off: every line that sticks out closes up by a pixel further in, at a
+    gap or inside a run of one colour, so its outline moves inward whole."""
+    out = dict(px)
+    for y0 in range(top, h, 16):
+        xs = [x for (x, y), v in out.items() if v and (under or v not in (4, 6)) and y0 <= y < y0 + 16]
+        if not xs:
+            continue
+        lo, hi = min(xs), max(xs)
+        extra = (hi - lo + 1) % 8
+        if not 1 <= extra <= 2 or hi - lo < 8:
+            continue
+        options = []
+        for left in range(extra + 1):               # how many columns to take from each side
+            new, cost = {}, 0
+            for y in range(y0, min(y0 + 16, h)):
+                line = {x: v for (x, yy), v in out.items() if yy == y and v}
+                for side, limit in ((1, lo + left), (-1, -(hi - (extra - left)))):
+                    line = {side * x: v for x, v in line.items()}      # always trim the low end
+                    while line and min(line) < limit:
+                        first, last = min(line), max(line)
+                        runs = [(line.get(c, 0) == 0 and 0 or 1 if line.get(c, 0) != 1 else 2, c - first, c)
+                                for c in range(first, last) if line.get(c, 0) == line.get(c + 1, 0)]
+                        if runs:
+                            c = min(runs)[2]
+                            cost += 1 + 2 * (min(runs)[0] == 2)
+                        else:                       # nothing repeats: a pixel inside the edge goes
+                            c = min(first + 1, last)
+                            cost += 8
+                        line = {x + (x < c): v for x, v in line.items() if x != c}
+                    line = {side * x: v for x, v in line.items()}
+                new.update({(x, y): v for x, v in line.items()})
+            options.append((cost, left, new))
+        best = min(options, key=lambda o: o[:2])[2]
+        out = {k: v for k, v in out.items() if not y0 <= k[1] < y0 + 16}
+        out.update(best)
+    return out
+
 def cut_dyed(px, h, origin):
     """Two garment colours: each 8x16 sprite takes the body or the trouser palette."""
     best = None
     crown = min(y for _, y in px) + 10           # green up here is the headband: it counts for more
     for shift in range(16):                  # slide the rows to where the two mix least
         parts, wrong = [], 0
+        full, px = px, squeeze(px, h, h - 16 * ((h + 15) // 16) - shift, False)
         for y0 in range(h - 16 * ((h + 15) // 16) - shift, h, 16):
             xs = [x for (x, y) in px if y0 <= y < y0 + 16]
             if not xs:
@@ -66,6 +106,7 @@ def cut_dyed(px, h, origin):
                 if any(t):
                     parts.append((x - origin, y0 - h, t, int(green > white)))
                     wrong += min(white, green)
+        px = full
         score = wrong + len(parts)
         if best is None or score < best[0]:
             best = score, parts
@@ -99,6 +140,7 @@ def cut(px, h, origin, under=False):
         for x in range(x0, max(x for x, _ in white) + 1, 8):
             parts.append((x - origin, y0 - h, tile(px, x, y0, WHITE), 1))
     top = h - 16 * ((h + 15) // 16)          # rows are aligned to the feet
+    px = squeeze(px, h, top, under)
     body = {1: 1, 2: 2, 3: 3, 4: 1, 6: 3} if under else BODY
     for y0 in range(top, h, 16):
         xs = [x for (x, y), v in px.items() if (v not in (4, 6) or under) and y0 <= y < y0 + 16]
@@ -275,6 +317,7 @@ table("walk_back", walk_b)
 table("idle_cycle", idle_c)
 table("move_sfx", [1 if m["input"]["button"] == "A" else 2 for m in moves])
 table("move_damage", [m["damage"] for m in moves])
+table("move_chip", [max(1, m["damage"] // 4) if m["input"].get("motion") else 0 for m in moves])
 def script(m):
     i = m["input"]
     return "SC_" + {"qcf": "QCF", "qcb": "QCB", "dp": "DP", "charge_b_f": "BF", "charge_d_u": "DU", "mash": "MASH"}[i["motion"]] + "_" + i["button"]

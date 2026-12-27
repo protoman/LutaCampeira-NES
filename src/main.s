@@ -23,6 +23,7 @@ PUTON = 10           ; glows purple in the flying ram
 END_HACK = 1         ; TEMPORARY, for testing the endings; set to 0 to remove
 BTN_A = $80
 BTN_START = $10
+BTN_SELECT = $20
 BTN_LEFT = $02
 BTN_RIGHT = $01
 BTN_UP = $08
@@ -30,7 +31,7 @@ BTN_DOWN = $04
 BTN_B = $40
 
 .segment "HEADER"
-  .byte "NES", $1A, 32, 128, $50, $08, 0, 0, 0, 0, 0, 0, 0, 0
+  .byte "NES", $1A, 32, 128, $52, $08, 0, 0, $70, 0, 0, 0, 0, 0
 .segment "CHR"
   .incbin "build/stage_korea_chr.bin"
   .incbin "build/stage_gaucho_chr.bin"
@@ -52,7 +53,8 @@ logo_data:  .incbin "build/logo_data.bin"   ; 1 KB of names, 1 KB of attributes
 .segment "SPRCHR"
   .incbin "build/sprites.bin"
 .segment "CARDCHR"
-  .incbin "build/post_chr.bin"
+  .incbin "build/post_chr.bin", 0, 31*4096
+  .incbin "build/hud_chr.bin"      ; the lettering again, within reach of that screen
   .incbin "build/end_chr.bin"       ; 128 KB into CHR2
 .segment "ENDS0"
   .incbin "build/end_prg0.bin"
@@ -98,7 +100,7 @@ jvx:        .res 2       ; jump drift: 0 none, 1 right, 2 left
 mode:       .res 1       ; 0 selection screen, 1 fight, 2 result, 3 title, 4 ending, 5 logo
 end_at:     .res 1       ; ending screen being shown
 end_left:   .res 1       ; screens of this ending still to see
-cursor:     .res 2       ; card 0..7 of each player
+cursor:     .res 2       ; card 0..10 of each player
 ready_p:    .res 2       ; player confirmed
 countdown:  .res 1
 wins:       .res 2       ; rounds won in this match
@@ -195,6 +197,8 @@ pface:  .res 2
 .include "build/data.inc"
 .segment "BSS"
 beaten:     .res NUM_CHARS   ; who player 1 has beaten
+altc:       .res 2       ; colours: 0 original, 1 the alternative (chosen with B)
+chip:       .res 1       ; damage the attack being dealt does through a block
 logo_t:     .res 1       ; frames the logo has been up
 hud_msg:    .res 1       ; message on the fight's top line
 hud_dirty:  .res 1
@@ -231,6 +235,8 @@ flash:      .res 1       ; frames left of the logo shining white
 .include "src/player.inc"
 .include "src/cpu.inc"
 .include "src/fight.inc"
+.include "src/save.inc"
+.include "src/menu.inc"
 .segment "CODE"
 .include "build/post.inc"
 .include "build/end.inc"
@@ -1336,6 +1342,8 @@ span:
   sta knock
   lda move_damage-1,y
   sta tmp
+  lda move_chip-1,y
+  sta chip
   lda pface,x
   sta tmp+1
   txa
@@ -1556,6 +1564,7 @@ aware:
   cmp #1
   bne hurt
 blocked:
+  jsr chip_damage
   lda tmp+2
   sta guard,y
   lda #10
@@ -1658,6 +1667,8 @@ last:
 plain:
   lda move_damage-1,y
   sta tmp
+  lda move_chip-1,y
+  sta chip
   lda face,x
   sta tmp+1
   txa
@@ -2038,13 +2049,13 @@ hide:
 .proc tick
   inc ticks
   jsr read_pads
-  jsr pause_check
+  jsr demo_gate
   bcc :+
   rts
-: lda versus
-  bne :+
-  jsr cpu_think      ; no second player: the computer's buttons
-:
+: jsr pause_check
+  bcc :+
+  rts
+: jsr think          ; the computer's buttons
   jsr intro_step
   lda health
   beq over
@@ -2093,7 +2104,7 @@ over:
 .proc round_over
   lda over_t
   bne waiting
-  jsr judge
+  jsr judge_and_score
 waiting:
   inc over_t
   lda over_t
@@ -2141,6 +2152,10 @@ waiting:
 shown:
   jmp build_oam
 finished:
+  jsr demo_over
+  bcc :+
+  rts
+:
 .if ::END_HACK
   lda versus         ; testing: one round won by player 1 shows the ending at once
   bne no_hack
@@ -2276,6 +2291,7 @@ each:
   tax
   dex
   bpl each
+  jsr post_text
   lda #BANK_PLAY
   sta $5115
   lda #1
@@ -2318,18 +2334,15 @@ go:
   sta beaten,y
   ldy #0             ; the next fighter not yet beaten
 find:
+  cpy f_char
+  beq skip
   lda beaten,y
   beq found
+skip:
   iny
   cpy #NUM_CHARS
   bne find
-  ldy f_char         ; champion: this fighter's ending, if there is one yet
-  lda end_first,y
-  bmi menu
-  sta end_at
-  lda end_count,y
-  sta end_left
-  jmp load_ending
+  jmp champion       ; the score table, then this fighter's ending
 menu:
   jmp load_select    ; lost, two players, or champion without an ending
 found:
@@ -2746,6 +2759,7 @@ put:
   bne :-
   lda #BANK_PLAY
   sta $5115
+  jsr title_extra
   lda #1
   sta $5104
   lda #3
@@ -2759,10 +2773,22 @@ put:
   lda prev
   eor #$FF
   and pad
+  beq quiet
+  pha
+  jsr cheat_key
+  pla
+  bcs done
+  pha
+  jsr title_hook
+  pla
+  bcs done
   and #(BTN_A|BTN_START)
   beq done
   jmp load_select
 done:
+  rts
+quiet:               ; nothing new: count towards the attract loop
+  jsr title_hook
   rts
 .endproc
 
@@ -2834,8 +2860,29 @@ done:
   sta ready_p
   sta ready_p+1
   sta by_p1
+  sta altc
+  sta altc+1
+  jsr score_reset
   jsr select_oam
   jmp screen_on
+.endproc
+
+.segment "RODATA"
+; Y = the fighter blocking: a special still hurts a little, but never knocks out.
+.proc chip_damage
+  lda chip
+  beq done
+  lda health,y
+  sec
+  sbc chip
+  beq last_point
+  bcs store
+last_point:
+  lda #1
+store:
+  sta health,y
+done:
+  rts
 .endproc
 
 ; X = player
@@ -2853,6 +2900,8 @@ done:
   sta ready_p,x
   rts
 choosing:
+  lda cursor,x
+  sta tmp+1
   lda tmp
   and #BTN_LEFT
   beq :+
@@ -2877,17 +2926,40 @@ choosing:
   ldy cursor,x
   lda card_to_down,y
   sta cursor,x
+: lda unlocked       ; the bosses' cards are out of reach until unlocked
+  bne :+
+  lda cursor,x
+  cmp #8
+  bcc :+
+  lda tmp+1
+  sta cursor,x
 : lda tmp
-  and #BTN_A
+  and #(BTN_A|BTN_B)
   beq done
   ldy cursor,x
   lda playable,y
   beq done
+  txa                ; nobody fights their own double
+  eor #1
+  tay
+  lda ready_p,y
+  beq :+
+  lda cursor,y
+  cmp cursor,x
+  beq done
+: lda #0
+  sta altc,x
+  lda tmp
+  and #BTN_B
+  beq :+
+  inc altc,x
+: lda #1
   sta ready_p,x
 done:
   rts
 .endproc
 
+.segment "CODE"
 .proc select_tick
   inc ticks
   jsr read_pads
@@ -2945,7 +3017,13 @@ go:
   bne :+
   lda #1
 : sta versus
-  jmp load_fight
+  lda cursor+1       ; an opponent nobody picked may not be your own fighter
+  cmp cursor
+  bne :+
+  tay
+  lda card_to_right,y
+  sta cursor+1
+: jmp load_fight
 waiting:
   lda #30
   sta countdown
@@ -3116,11 +3194,12 @@ colours:
   lda f_char,x
   cmp #CAPOEIRA
   bne plain
-  lda dye_dark,x
+  ldy altc,x
+  lda dye_dark,y
   sta $2007
   lda #$17
   sta $2007
-  lda dye_pants,x
+  lda dye_pants,y
   sta $2007
   jmp next
 plain:
@@ -3145,7 +3224,7 @@ plain:
   sta $2007
   cpy #PRESIDENT     ; the bosses keep their own hair and trim on both sides
   bcs own_trim
-  cpx #0
+  lda altc,x
   bne second
 own_trim:
   lda accent,y
@@ -3233,14 +3312,12 @@ colours:
   sta $2006
   lda f_char,x
   asl a
-  sta tmp
-  txa
   clc
-  adc tmp
+  adc altc,x
   sta tmp
   asl a
   clc
-  adc tmp            ; (character*2 + player) * 3
+  adc tmp            ; (character*2 + colour choice) * 3
   tay
 .repeat 3, i
   lda body_pal+i,y
@@ -3315,6 +3392,7 @@ colours:
 .endproc
 
 .proc setup
+  jsr save_load
   lda #EFFECTS_BANK  ; in slot 2
   sta $5125
   jsr sfx_init
@@ -3337,6 +3415,11 @@ forever:
   beq again
   cmp #7
   beq lost
+  cmp #MODE_OPTIONS
+  bcc result
+  jsr menu_tick
+  jmp ran
+result:
   jsr post_tick
   jmp ran
 menu:
@@ -3402,6 +3485,11 @@ not_again:
   jsr logo_colours
   jmp still
 not_logo:
+  cmp #MODE_OPTIONS
+  bcc not_menu
+  jsr vq_flush
+  jmp still
+not_menu:
   cmp #3
   bne still
   lda #$3F           ; blink PRESS START: colour 1 of palette 3

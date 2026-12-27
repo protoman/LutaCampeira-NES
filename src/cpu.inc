@@ -111,7 +111,8 @@ count:
   cpy #7
   bcc :+
   ldy #7
-: sty cpu_level
+: jsr level_adjust
+  sty cpu_level
   ldy #SC_WAIT
   jmp cpu_start
 .endproc

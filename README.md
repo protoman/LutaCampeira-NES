@@ -28,6 +28,20 @@ damage within two seconds leaves a fighter dizzy: pressing buttons shakes it off
 Start pauses. A round lasts 60 seconds. In a one-player game the computer controls the opponent; a
 second person takes part by choosing their own fighter with controller 2.
 
+Choose with A for a fighter's usual colours, or B for the alternative ones. Two
+identical fighters never meet. A blocked special still takes a little health
+(never the last point). The three bosses are unlocked by beating every opponent,
+or on the title screen with up, up, down, down, left, right, left, right, B, A.
+The unlock is saved in the cartridge's battery RAM; without it, it lasts until
+the power is off.
+
+Select on the title screen opens the options: difficulty, round time (30, 60 or
+99 seconds), music and sound tests, and the best scores. A one-player run scores
+damage dealt, plus bonuses for winning a round with health and time to spare; a
+score that makes the table gets a name of up to four characters. Left alone, the
+title screen shows two fighters' stories and then lets them fight. The stories
+and the winners' taunts are in `tools/menu.py`.
+
 Specials, written facing right. `qcf` is down, down-forward, forward; `qcb` is
 down, down-back, back; `dp` is forward, down, down-forward; `charge >` is hold
 back, then forward; `charge ^` is hold down, then up; `tap` is press repeatedly.
