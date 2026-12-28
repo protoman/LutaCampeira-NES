@@ -2,12 +2,12 @@
 """Stage music -> build/music.inc. Gaucho: the MIDI file, converted here (four APU voices).
 The other stages: see songs.py.
 
-Channel use is set for this file: accordion lead (MIDI channels 3 and 4), guitars (0, 2),
-bass (1), drums (9). Timing is kept to the nearest video frame."""
+Channel use is set for this file: accordions (MIDI channels 0 and 1), guitar (2), marimba
+(3), no drums. Timing is kept to the nearest video frame."""
 import struct, sys
 from pathlib import Path
 
-SONG = {"gaucho": "art/music/milonga-para-as-missoes.mid"}
+SONG = {"gaucho": "art/music/meu_boi_barroso.mid"}
 FPS = 60.0988
 VOICES = ("lead", "harmony", "bass", "drums")
 
@@ -79,6 +79,15 @@ def line(notes, length, pick=max):
             held[f].append((pitch, s))
     return [pick(h) if h else None for h in held]
 
+def ranked(notes, length, rank):
+    """One voice: the rank-th highest note held, as (pitch, onset) per frame."""
+    held = [[] for _ in range(length)]
+    for _, s, e, pitch in notes:
+        for f in range(s, min(e, length)):
+            held[f].append((pitch, s))
+    by = [sorted(dict(h).items(), reverse=True) for h in held]
+    return [h[rank] if len(h) > rank else None for h in by]
+
 def drum_line(notes, length):
     """1 kick, 2 snare, 3 hat; one hit at a time, the more important one wins."""
     kind = {35: 1, 36: 1, 41: 1, 38: 2, 40: 2, 37: 2, 39: 2, 42: 3, 44: 3, 46: 3, 54: 3, 70: 3}
@@ -138,11 +147,12 @@ def main():
         notes = to_frames(notes, tempos, div)
         length = max(e for _, _, e, _ in notes)
         ch = {c: [n for n in notes if n[0] == c] for c in range(16)}
-        first, second = line(ch[3], length), line(ch[4], length)
-        guitar = line(ch[0] + ch[2], length)
-        lead = [a or b for a, b in zip(first, second)]
-        harmony = [b if a and b else g for a, b, g in zip(first, second, guitar)]
-        voices = [events(lead), events(harmony), events(line(ch[1], length, min)), events(drum_line(ch[9], length))]
+        accordion, marimba = ranked(ch[0], length, 0), ranked(ch[3], length, 0)
+        third, guitar = ranked(ch[0], length, 1), ranked(ch[2], length, 0)
+        lead = [a or m for a, m in zip(accordion, marimba)]      # the marimba fills the pauses
+        harmony = [t or (m if a else None) or g for t, m, a, g in zip(third, marimba, accordion, guitar)]
+        bass = line(ch[1] + ch[2], length, min)
+        voices = [events(lead), events(harmony), events(bass), events(drum_line(ch[9], length))]
         total = 0
         for name, runs in zip(VOICES, voices):
             data = pack(runs)
