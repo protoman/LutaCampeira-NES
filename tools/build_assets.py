@@ -261,7 +261,9 @@ for c, F in enumerate(FIGHTERS):
             far = max(x for x, _ in px)
             ys = [y for x, y in px if x >= far - 2]
             height = h - round(sum(ys) / len(ys))
-            hit = [far - origin - 12, max(height - 6, 0), 13 + fr.get("reach", 0), 12]
+            # back past the limb too, so a body close in is not missed; "reach_bonus"
+            # lengthens the fighters whose drawn limbs are short
+            hit = [far - origin - 18, max(height - 7, 0), 19 + fr.get("reach", 0) + F.get("reach_bonus", 0), 14]
         entry = dict(bank=FIRST_BANK + len(banks) - 1, meta=meta, hit=hit, hurt=F["hurt_boxes"][fr["hurt"]])
         if entry not in info:
             info.append(entry)

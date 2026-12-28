@@ -25,7 +25,8 @@ A punches and B kicks: tap for weak, hold for strong. Hold away from the
 opponent to block. Press A and B together, close to the opponent, to throw them
 (hold back to throw them behind you); blocking does not stop a throw. A lot of
 damage within two seconds leaves a fighter dizzy: pressing buttons shakes it off.
-Start pauses. A round lasts 60 seconds. In a one-player game the computer draws and controls the
+Start pauses. A round lasts 60 seconds. Before a match a VS screen shows the two
+fighters face to face; A or Start skips it. In a one-player game the computer draws and controls the
 opponent; two people play each other in Versus.
 
 Choose with A for a fighter's usual colours, or B for the alternative ones. Two

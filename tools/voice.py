@@ -99,6 +99,7 @@ def samples():
     table = lambda label, values: f"{label}: .byte " + ",".join(map(str, values)) + "\n"
     (BUILD / "voice.inc").write_text(
         f"VOICE_AT = {(VOICE_AT - 0xC000) // 64}\nVOICE_COUNT = {len(CLIPS)}\nVOICE_FIGHT = {CLIPS.index('fight') + 1}\n"
+        + "".join(f"VOICE_{n} = {CLIPS.index(c) + 1}\n" for n, c in (("KO", "ko"), ("TIME", "time-up"), ("DRAW", "draw")))
         + table("voice_len", lengths) + table("voice_rate", rates) + table("voice_frames", frames)
         # the value for $5117: ROM, in 8 KB units
         + table("voice_bank", [0x80 | (FIRST_PRG + n) * 2 for n in range(len(CLIPS) * len(GAINS))]))

@@ -14,7 +14,9 @@ SPECIALS = {
     ("spy", "leap"): "grapnel-leap",
     ("spy", "flurry"): "needle-flurry",
 }
-CLIPS = ROUNDS + list(SPECIALS.values())
+# how a round ended, in the order of their messages (MSG_KO, MSG_TIME, MSG_DRAW)
+CALLS = ["ko", "time-up", "draw"]
+CLIPS = ROUNDS + list(SPECIALS.values()) + CALLS
 
 
 def voice_of(fighter, move):

@@ -20,7 +20,7 @@ CARD_CHR = 2         ; $5130: the result cards sit 512 KB further on
 FIGHTER = 7          ; his can is drawn in the body colours
 PUTON = 10           ; glows purple in the flying ram
 
-END_HACK = 1         ; TEMPORARY, for testing the endings; set to 0 to remove
+MODE_VS = 7
 BTN_A = $80
 BTN_START = $10
 BTN_SELECT = $20
@@ -52,7 +52,8 @@ BTN_B = $40
 .segment "LOGO"
 logo_data:  .incbin "build/logo_data.bin"   ; 1 KB of names, 1 KB of attributes
 .segment "SPRCHR"
-  .incbin "build/sprites.bin"
+  .incbin "build/sprites.bin", 0, 52*4096
+.incbin "build/vs_chr.bin"      ; the VS screen, banks 52..63 of this half
 .segment "CARDCHR"
   .incbin "build/post_chr.bin", 0, 31*4096
   .incbin "build/hud_chr.bin"      ; the lettering again, within reach of that screen
@@ -235,6 +236,8 @@ flash:      .res 1       ; frames left of the logo shining white
 .include "build/title.inc"
 .include "build/logo.inc"
 .include "build/hud.inc"
+.include "src/vs.inc"
+.segment "RODATA"
 .include "src/sfx.inc"
 .segment "MUSIC"
 .include "build/music.inc"
@@ -2144,6 +2147,8 @@ waiting:
   bne :+
   lda #MSG_DRAW
   jsr say
+  lda #VOICE_DRAW
+  jsr shout
 :
   lda over_t
   cmp #200
@@ -2185,20 +2190,6 @@ finished:
   bcc :+
   rts
 :
-.if ::END_HACK
-  lda versus         ; testing: one round won by player 1 shows the ending at once
-  bne no_hack
-  lda wins
-  beq no_hack
-  ldy f_char
-  lda end_first,y
-  bmi no_hack        ; no ending for this fighter: the match goes on
-  sta end_at
-  lda end_count,y
-  sta end_left
-  jmp load_ending
-no_hack:
-.endif
   lda wins
   cmp #WINS_NEEDED
   bcs match
@@ -2221,7 +2212,7 @@ match:
   sta tmp            ; next tile number (low byte)
   lda card_left,x
   clc
-  adc #$60           ; row 3
+  adc #$40           ; row 2
   sta tmp+1          ; low byte of the address in both memories
   lda #0
   sta tmp+2          ; high byte offset
@@ -2292,12 +2283,13 @@ row:
   sta $2006
   lda #2             ; ExRAM as plain RAM while filling it
   sta $5104
-  ldx #0             ; blank: tile 0 of bank 0 is empty
-  lda #0
-: sta $2007
+  ldx #0             ; blank: the space in the lettering's bank (31); the cards'
+: lda #0             ; own first tile is part of a frame
   sta $2007
   sta $2007
   sta $2007
+  sta $2007
+  lda #31
   sta $5C00,x
   sta $5D00,x
   sta $5E00,x
@@ -2374,7 +2366,7 @@ found:
   lda #0
   sta wins
   sta wins+1
-  jmp load_fight
+  jmp load_vs
 .endproc
 
 ; A = health, Y = PPU address low byte. Ten tiles of 10 points each.
@@ -3048,8 +3040,7 @@ two:
   lda #1
 go:
   sta versus
-  jsr music_stop     ; the fight starts its own tune
-  jmp load_fight
+  jmp load_vs
 waiting:
   lda #30
   sta countdown
@@ -3448,6 +3439,8 @@ forever:
   beq logo
   cmp #6
   beq again
+  cmp #MODE_VS
+  beq facing
   cmp #MODE_OPTIONS
   bcc result
   jsr menu_tick
@@ -3469,6 +3462,9 @@ logo:
   jmp ran
 again:
   jsr continue_tick
+  jmp ran
+facing:
+  jsr vs_tick
   jmp ran
 fight:
   jsr tick
@@ -3531,16 +3527,16 @@ still:
   lda tmp
   pha
   lda health
-  ldy #$42
+  ldy #$43
   jsr draw_bar
   lda health+1
-  ldy #$54
+  ldy #$53
   jsr draw_bar
   pla
   sta tmp
   lda #$20           ; round marks: tiles 4 empty, 5 won
   sta $2006
-  lda #$4D
+  lda #$41           ; at the screen's edges: column 0 is hidden
   sta $2006
   lda wins
   cmp #1
@@ -3554,7 +3550,7 @@ still:
   sta $2007
   lda #$20
   sta $2006
-  lda #$51
+  lda #$5D
   sta $2006
   lda wins+1
   cmp #2

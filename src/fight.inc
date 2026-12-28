@@ -226,6 +226,8 @@ done:
   bne by_time
   lda #MSG_KO
   jsr say
+  lda #VOICE_KO
+  jsr shout
   lda health
   beq first_out
   lda #0
@@ -238,6 +240,8 @@ first_out:
 by_time:
   lda #MSG_TIME
   jsr say
+  lda #VOICE_TIME
+  jsr shout
   lda health
   cmp health+1
   beq nobody

@@ -72,8 +72,7 @@ Then look at `art/endings_preview.png`, which shows every screen in the order of
 the entries, followed by the warning screen. If a new picture has an older date
 than the last build, `make` may skip it: run `touch data/endings.json` first.
 
-To see it in the game, `END_HACK = 1` near the top of `src/main.s` makes one won
-round show the ending. **It is temporary: set it to 0 for a release.**
+To see it in the game, finish a one-player run with that fighter.
 
 ### If a colour comes out wrong
 

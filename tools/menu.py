@@ -67,7 +67,7 @@ for i, lines in enumerate(BIOS):
     screen(f"bio{i}", *[(14 + 2 * k, None, 0, s) for k, s in enumerate(lines)])
 for i, lines in enumerate(TAUNTS):
     assert len(lines) <= 2 and max(map(len, lines)) <= 30, lines
-    screen(f"taunt{i}", *[(27 + k, None, 3, s) for k, s in enumerate(lines)])
+    screen(f"taunt{i}", *[(26 + k, None, 3, s) for k, s in enumerate(lines)])
 out.append(".popseg")
 for name in ("bio", "taunt"):
     out.append(f"{name}_lo: .lobytes " + ",".join(f"{name}{i}" for i in range(11)))

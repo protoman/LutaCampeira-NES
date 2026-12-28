@@ -47,6 +47,11 @@ $(ROM): build/post.inc build/post_chr.bin build/post_ex.bin build/end.inc
 build/over.inc build/over_chr.bin &: art/player_select.png art/portraits/gaucho.png art/backgrounds/villains.png tools/gameover.py tools/boldfont.py tools/hudfont.py
 	python3 tools/gameover.py
 $(ROM): build/over.inc build/over_chr.bin
+
+build/vs.inc build/vs_chr.bin &: art/player_select.png art/portraits/gaucho.png art/backgrounds/villains.png tools/vs.py tools/gameover.py tools/boldfont.py tools/hudfont.py build/hud.inc build/data.inc
+	python3 tools/vs.py
+
+$(ROM): build/vs.inc build/vs_chr.bin src/vs.inc
 build/logo.inc build/logo_chr.bin build/logo_data.bin &: art/upperland_logo.png tools/logo.py
 	python3 tools/logo.py
 $(ROM): build/logo.inc build/logo_chr.bin build/logo_data.bin
