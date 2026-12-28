@@ -54,7 +54,8 @@ The key is the character's internal name, which differs from the name on screen:
 ```
 
 - `text` has one list of lines per screen, and must have as many screens as the
-  picture file has pictures. Up to 4 lines of 42 characters.
+  picture file has pictures. The lines of a screen are joined and rewrapped to fit: up to
+  3 lines of 28 characters.
 - Available characters: `A`-`Z`, space, `. , : ! ? ' - /`, `É` and `Ô`. There
   are no lower case letters or digits.
 - Without an `art` line the screens are text only.

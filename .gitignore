@@ -5,6 +5,7 @@ __pycache__/
 # downloaded packs and audio the build does not use
 *.zip
 *.wav
+!art/sfx/*.wav
 *.mp3
 *.flac
 *.crdownload

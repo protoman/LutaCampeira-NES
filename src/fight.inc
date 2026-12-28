@@ -1,7 +1,6 @@
 ; Round messages, timer, pause, continue and game over, dizziness and throws.
 HUD_BANK = 52              ; the 4 KB tile bank of the game's own lettering
 HUD_TILE = $80 | HUD_BANK  ; extended attribute: set 3 (the bars'), that bank
-INTRO = 100                ; frames of "ROUND n" and "FIGHT!"
 INTRO_GO = 40              ; control is given when this many are left
 ROUND_TENS = 6             ; seconds in a round: 60
 MSG_FIGHT = 5
@@ -55,16 +54,20 @@ THROW_DAMAGE = 10
   sta secs
   lda #60
   sta sec_t
-  lda #INTRO
-  sta intro_t
   lda wins           ; the round's number; the third can only be the last
   clc
   adc wins+1
-  cmp #3
+  cmp #2
   bcc :+
-  lda #3
-: clc
-  adc #1
+  lda #2
+: tax
+  lda voice_frames,x ; the call, then "FIGHT!"
+  clc
+  adc #INTRO_GO+4
+  sta intro_t
+  sta intro_len
+  inx
+  txa
   jsr say
   rts
 .endproc
@@ -162,15 +165,22 @@ running:
 .proc intro_step
   lda intro_t
   beq free
-  dec intro_t
+  cmp intro_len      ; the first frame: call the round
+  bne :+
+  lda hud_msg
+  jsr call_voice
+: dec intro_t
   lda intro_t
   bne :+
   jsr say            ; A = 0: clear
+  jsr voice_over
   jmp free
 : cmp #INTRO_GO
   bne :+
   lda #MSG_FIGHT
   jsr say
+  lda #VOICE_FIGHT
+  jsr call_voice
 : lda intro_t
   cmp #INTRO_GO
   bcc free
@@ -429,94 +439,12 @@ star_dy:  .byte 0, <-3, <-4, <-3, 0, 3, 4, 3
 .endproc
 
 ; A black screen with a line of lettering: X = its length, ptr = its tiles.
-.proc text_screen
-  stx tmp
-  jsr screen_off
-  jsr music_stop
-  lda #0
-  sta $5130
-  lda #$3F
-  sta $2006
-  lda #0
-  sta $2006
-  ldx #4
-: lda #$0F
-  sta $2007
-  lda #$30
-  sta $2007
-  sta $2007
-  sta $2007
-  dex
-  bne :-
-  ldx #0             ; no sprites
-  lda #$FF
-: sta OAM,x
-  inx
-  bne :-
-  lda #$20
-  sta $2006
-  lda #0
-  sta $2006
-  lda #2
-  sta $5104
-  ldx #0
-: lda #0             ; tile 0 of the lettering is blank
-  sta $2007
-  sta $2007
-  sta $2007
-  sta $2007
-  lda #HUD_TILE
-  sta $5C00,x
-  sta $5D00,x
-  sta $5E00,x
-  sta $5F00,x
-  inx
-  bne :-
-  lda #$21           ; row 13, centred
-  sta $2006
-  lda #32
-  sec
-  sbc tmp
-  lsr a
-  clc
-  adc #$A0
-  sta $2006
-  ldy #0
-: lda (ptr),y
-  sta $2007
-  iny
-  cpy tmp
-  bne :-
-  lda #1
-  sta $5104
-  rts
-.endproc
 
 ; Player 1 lost: nine counts to take the same opponent again.
-.proc load_continue
-  lda #<txt_continue
-  sta ptr
-  lda #>txt_continue
-  sta ptr+1
-  ldx #TXT_CONTINUE
-  jsr text_screen
-  lda #9
-  sta cont_n
-  lda #60
-  sta sec_t
-  lda #$22           ; the count, two rows down
-  sta $2006
-  lda #$10
-  sta $2006
-  lda #DIGIT0+9
-  sta $2007
-  lda #6
-  sta mode
-  jmp screen_on
-.endproc
-
 ; In the blank: no sprites are spent on an aura, the fighter's own colours turn purple.
 .segment "CODE"
+.pushseg
+.segment "CODE2"
 .proc glow_write
   ldx #1
 each:
@@ -575,79 +503,273 @@ at_palette:          ; point at this fighter's body colours; returns A = its cha
   lda f_char,x
   rts
 .endproc
+.popseg
 
+.segment "LOADDATA"
+.include "build/over.inc"
 .segment "CODE"
-.proc continue_digit ; in the blank
-  lda #$22
+
+OVER_GREY_TIME = 120
+
+; Player 1 lost: their portrait facing left, a count from 9, and Start to play on.
+.pushseg
+.segment "CODE2"
+.proc load_continue
+  jsr screen_off
+  jsr music_stop
+  lda #0
+  sta $5130
+  lda #$3F
   sta $2006
-  lda #$10
+  lda #0
   sta $2006
-  lda cont_n
+  lda #BANK_LOAD
+  sta $5115
+  lda f_char         ; 9 colours a fighter
+  asl a
+  asl a
+  asl a
   clc
-  adc #DIGIT0
+  adc f_char
+  tay
+  ldx #0
+: cpx #9             ; palettes 0-2 the portrait, then white
+  bcs white
+  txa                ; a new palette every three colours
+  beq head
+  cmp #3
+  beq head
+  cmp #6
+  bne colour
+head:
+  lda #$0F
   sta $2007
+colour:
+  lda over_pal,y
+  sta $2007
+  lda over_grey,y
+  sta over_dim,x
+  iny
+  inx
+  bne :-
+white:
+  lda #$0F
+  sta $2007
+  lda #$30
+  sta $2007
+  sta $2007
+  sta $2007
+  ldx #0             ; no sprites
+  lda #$FF
+: sta OAM,x
+  inx
+  bne :-
+  lda #$20
+  sta $2006
+  lda #0
+  sta $2006
+  lda #2             ; ExRAM as plain RAM while filling it
+  sta $5104
+  ldx #0
+: lda #0             ; tile 0 of the lettering is blank
+  sta $2007
+  sta $2007
+  sta $2007
+  sta $2007
+  lda #HUD_BANK|$C0
+  sta $5C00,x
+  sta $5D00,x
+  sta $5E00,x
+  sta $5F00,x
+  inx
+  bne :-
+
+  ldy f_char         ; the portrait: columns 16-29, rows 9-17
+  lda over_lo,y
+  sta ptr
+  lda over_hi,y
+  sta ptr+1
+  lda #$21
+  sta tmp+1
+  lda #$30
+  sta tmp
+  lda #16            ; its bank's first tiles make the digits
+  sta tmp+2
+  ldx #9
+row:
+  lda tmp+1
+  sta $2006
+  lda tmp
+  sta $2006
+  lda tmp+1          ; the same place in ExRAM
+  clc
+  adc #$3C
+  sta fptr+1
+  lda tmp
+  sta fptr
+  ldy #0
+: lda tmp+2
+  sta $2007
+  inc tmp+2
+  lda (ptr),y
+  sta (fptr),y
+  iny
+  cpy #14
+  bne :-
+  lda ptr
+  clc
+  adc #14
+  sta ptr
+  bcc :+
+  inc ptr+1
+: lda tmp
+  clc
+  adc #32
+  sta tmp
+  bcc :+
+  inc tmp+1
+: dex
+  bne row
+
+  lda f_char         ; the digits' place: columns 6-9, rows 12-15, white
+  clc
+  adc #OVER_BANK|$C0
+  ldx #3
+: sta $5D86,x
+  sta $5DA6,x
+  sta $5DC6,x
+  sta $5DE6,x
+  dex
+  bpl :-
+  lda #$22           ; row 23
+  sta $2006
+  lda #$E4
+  sta $2006
+  ldx #0
+: lda over_text,x
+  sta $2007
+  inx
+  cpx #OVER_TEXT
+  bne :-
+
+  lda #9
+  sta cont_n
+  lda #60
+  sta sec_t
+  lda #OVER_GREY_TIME
+  sta post_t
+  jsr over_digit
+  lda #6
+  sta mode
+  lda #1
+  sta $5104
+  jsr continue_blank ; the screen is still off
+  jmp screen_on
+.endproc
+.popseg
+
+; fetch the count's 16 tiles for the next blank
+.pushseg
+.segment "CODE2"
+.proc over_digit
+  lda #BANK_LOAD
+  sta $5115
+  lda cont_n
+  asl a
+  asl a
+  asl a
+  asl a
+  tay
+  ldx #0
+: lda over_digits,y
+  sta vq_buf,x
+  iny
+  inx
+  cpx #16
+  bne :-
+  lda #BANK_PLAY
+  sta $5115
+  rts
+.endproc
+.popseg
+
+.pushseg
+.segment "CODE2"
+.proc continue_blank ; in the blank: the count, and the greys once it has run out
+  ldx #0
+  lda #$86
+digits:
+  ldy #$21
+  sty $2006
+  sta $2006
+: lda vq_buf,x
+  sta $2007
+  inx
+  txa
+  and #3
+  bne :-
+  txa                ; next row: $86, $A6, $C6, $E6
+  asl a
+  asl a
+  asl a
+  clc
+  adc #$86
+  cpx #16
+  bne digits
+  lda cont_n
+  bne done
+  ldx #0
+  ldy #$01
+grey:
+  lda #$3F
+  sta $2006
+  sty $2006
+: lda over_dim,x
+  sta $2007
+  inx
+  iny
+  tya
+  and #3
+  bne :-
+  iny                ; past the backdrop's place
+  cpx #9
+  bne grey
+done:
   lda #$20
   sta $2006
   lda #0
   sta $2006
   rts
 .endproc
+.popseg
 
 .segment "RODATA"
 .proc continue_tick
   inc ticks
   jsr read_pads
+  lda cont_n
+  bne counting
+  dec post_t         ; run out: grey for two seconds, then the scores and the title
+  bne done
+  jmp game_over_done
+counting:
   lda prev
   eor #$FF
   and pad
-  tax
-  and #(BTN_A|BTN_START)
+  and #BTN_START
   beq :+
-  lda #0
-  sta wins
-  sta wins+1
-  jmp load_fight
-: txa
-  and #BTN_B
-  bne load_gameover
-  dec sec_t
+  lda #1             ; the run goes on: score and beaten fighters are kept
+  sta keep_run
+  jmp load_select
+: dec sec_t
   bne done
   lda #60
   sta sec_t
-  lda cont_n
-  beq load_gameover
   dec cont_n
+  jmp over_digit
 done:
   rts
 .endproc
-
-.proc load_gameover
-  lda #<txt_gameover
-  sta ptr
-  lda #>txt_gameover
-  sta ptr+1
-  ldx #TXT_GAMEOVER
-  jsr text_screen
-  lda #180
-  sta post_t
-  lda #7
-  sta mode
-  jmp screen_on
-.endproc
-
-.proc gameover_tick
-  inc ticks
-  jsr read_pads
-  dec post_t
-  beq over
-  lda prev
-  eor #$FF
-  and pad
-  and #(BTN_A|BTN_START)
-  bne over
-  rts
-over:
-  jmp game_over_done
-.endproc
+.segment "CODE"
 
 .segment "CODE"

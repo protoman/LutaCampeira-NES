@@ -31,7 +31,7 @@ BTN_DOWN = $04
 BTN_B = $40
 
 .segment "HEADER"
-  .byte "NES", $1A, 32, 128, $52, $08, 0, 0, $70, 0, 0, 0, 0, 0
+  .byte "NES", $1A, 64, 128, $52, $08, 0, 0, $70, 0, 0, 0, 0, 0
 .segment "CHR"
   .incbin "build/stage_korea_chr.bin"
   .incbin "build/stage_gaucho_chr.bin"
@@ -48,6 +48,7 @@ BTN_B = $40
   .incbin "build/title_chr.bin"
   .incbin "build/logo_chr.bin"       ; 4 KB bank 51
   .incbin "build/hud_chr.bin"        ; 4 KB bank 52
+  .incbin "build/over_chr.bin"       ; banks 53..63: the game over portraits
 .segment "LOGO"
 logo_data:  .incbin "build/logo_data.bin"   ; 1 KB of names, 1 KB of attributes
 .segment "SPRCHR"
@@ -108,11 +109,15 @@ over_t:     .res 1       ; frames since the round ended
 versus:     .res 1       ; a second person is playing
 winner:     .res 1
 post_t:     .res 1
-by_p1:      .res 1       ; player 1 picked the opponent
+picked:     .res 1       ; the computer's opponent has been drawn
+vs_mode:    .res 1       ; two players, chosen on the title
+keep_run:   .res 1       ; back from a lost fight: the run goes on
 sfx_pos:    .res 1
 sfx_busy:   .res 1       ; priority of the effect playing, 0 if none
 sfx_y:      .res 1
 sfx_pulse:  .res 1       ; the effect is using pulse 1
+q_val:      .res 1       ; scratch for the music volume
+q_y:        .res 1
 m_on:       .res 1
 m_ptr:      .res 8       ; four voices
 m_left:     .res 4       ; frames left of the note
@@ -203,12 +208,14 @@ logo_t:     .res 1       ; frames the logo has been up
 hud_msg:    .res 1       ; message on the fight's top line
 hud_dirty:  .res 1
 intro_t:    .res 1       ; frames left of the start of a round
+intro_len:  .res 1       ; what it started at
 paused:     .res 1
 timeup:     .res 1
 secs:       .res 2       ; tens and units left
 sec_t:      .res 1
 rwin:       .res 1       ; who took the round: 0, 1, or 2 for nobody
 cont_n:     .res 1
+over_dim:   .res 9       ; the game over portrait's greys
 heat:       .res 2       ; damage taken in quick succession
 heat_t:     .res 2
 dizzy:      .res 2       ; frames of dizziness left
@@ -291,6 +298,24 @@ clear:
   sta prev
   lda pad+1
   sta prev+1
+; A sample playing on the DMC can spoil a read, so read until two agree.
+  jsr strobe
+again:
+  lda pad
+  pha
+  lda pad+1
+  pha
+  jsr strobe
+  pla
+  tay
+  pla
+  cmp pad
+  bne again
+  cpy pad+1
+  bne again
+  ldy #0
+  rts
+strobe:
   lda #1
   sta $4016
   lda #0
@@ -799,6 +824,10 @@ start_move:
   tay
   lda move_sfx-1,y
   jsr sfx_play
+  lda move_voice-1,y ; some specials are shouted
+  beq quiet_move
+  jsr shout
+quiet_move:
   lda #0
   sta hold,x
   sta landed,x
@@ -2332,20 +2361,14 @@ go:
   ldy f_char+1
   lda #1
   sta beaten,y
-  ldy #0             ; the next fighter not yet beaten
-find:
-  cpy f_char
-  beq skip
-  lda beaten,y
-  beq found
-skip:
-  iny
-  cpy #NUM_CHARS
-  bne find
+  lda f_char         ; the next one, drawn from those not yet beaten
+  jsr next_opponent
+  bcc found
   jmp champion       ; the score table, then this fighter's ending
 menu:
   jmp load_select    ; lost, two players, or champion without an ending
 found:
+  tay
   lda char_card,y
   sta cursor+1
   lda #0
@@ -2525,6 +2548,7 @@ colours:
 .endproc
 
 ; A or Start turns the page, after a moment so a held button does not skip it.
+WARN_FRAMES = 240    ; the warning leaves by itself after 4 seconds
 .proc end_tick
   jsr read_pads
   ldy #90            ; a page of an ending stays a moment; the warning goes at once
@@ -2538,6 +2562,13 @@ colours:
   inc post_t
   rts
 ready:
+  lda end_left
+  bne page
+  inc post_t
+  lda post_t
+  cmp #WARN_FRAMES
+  bcs warned
+page:
   lda prev
   eor #$FF
   and pad
@@ -2549,8 +2580,7 @@ ready:
   beq over
   inc end_at
   jmp load_ending
-over:
-  jmp load_select
+over:                ; the ending is over: back to the start screen
 warned:
   lda #0             ; the title's tiles are in the first 256 KB again
   sta $5130
@@ -2760,6 +2790,8 @@ put:
   lda #BANK_PLAY
   sta $5115
   jsr title_extra
+  lda #TITLE_SONG
+  jsr play_song
   lda #1
   sta $5104
   lda #3
@@ -2774,6 +2806,7 @@ put:
   eor #$FF
   and pad
   beq quiet
+  jsr title_move
   pha
   jsr cheat_key
   pla
@@ -2796,7 +2829,6 @@ quiet:               ; nothing new: count towards the attract loop
   jsr screen_off
   lda #0
   sta $5130
-  jsr music_stop
   lda #$3F
   sta $2006
   ldx #0
@@ -2845,6 +2877,9 @@ quiet:               ; nothing new: count towards the attract loop
   sta $5F00,x
   inx
   bne :-
+  jsr hide_bosses
+  jsr new_run
+  jsr grey_beaten
   lda #BANK_PLAY
   sta $5115
   lda #1
@@ -2853,17 +2888,14 @@ quiet:               ; nothing new: count towards the attract loop
   sta mode
   sta wins
   sta wins+1
-  ldx #NUM_CHARS-1
-: sta beaten,x
-  dex
-  bpl :-
   sta ready_p
   sta ready_p+1
-  sta by_p1
+  sta picked
   sta altc
   sta altc+1
-  jsr score_reset
   jsr select_oam
+  lda #SELECT_SONG
+  jsr play_song
   jmp screen_on
 .endproc
 
@@ -2895,10 +2927,10 @@ done:
   beq choosing
   lda tmp
   and #BTN_B
-  beq done
+  beq :+
   lda #0
   sta ready_p,x
-  rts
+: rts
 choosing:
   lda cursor,x
   sta tmp+1
@@ -2933,6 +2965,11 @@ choosing:
   bcc :+
   lda tmp+1
   sta cursor,x
+: lda cursor,x
+  cmp tmp+1          ; did the cursor move?
+  beq :+
+  lda #SFX_MOVE
+  jsr sfx_play
 : lda tmp
   and #(BTN_A|BTN_B)
   beq done
@@ -2955,6 +2992,8 @@ choosing:
   inc altc,x
 : lda #1
   sta ready_p,x
+  lda #SFX_PICK
+  jsr sfx_play
 done:
   rts
 .endproc
@@ -2963,67 +3002,54 @@ done:
 .proc select_tick
   inc ticks
   jsr read_pads
-  lda #0
-  sta tmp+2
-  lda ready_p        ; once confirmed, player 1 can also pick the opponent
-  beq own
-  lda ready_p+1
-  bne own
-  inc tmp+2
-  lda pad
-  and #(BTN_A|BTN_UP|BTN_DOWN|BTN_LEFT|BTN_RIGHT)
-  ora pad+1
-  sta pad+1
-  lda prev
-  and #(BTN_A|BTN_UP|BTN_DOWN|BTN_LEFT|BTN_RIGHT)
-  ora prev+1
-  sta prev+1
-own:
   ldx #0
   jsr select_input
-  ldx #1
-  jsr select_input
-  lda tmp+2
-  beq :+
-  lda ready_p+1
-  beq :+
-  lda pad
-  and #BTN_A
-  beq :+
-  sta by_p1
-: lda ready_p
-  bne confirmed
-  lda by_p1          ; cancelling also gives the opponent back
-  beq waiting
-  lda #0
-  sta by_p1
-  sta ready_p+1
-  beq waiting
-confirmed:
-  lda prev           ; player 1 may start without waiting for player 2
+  lda vs_mode
+  bne two
+  lda ready_p        ; one player: the opponent is drawn, not chosen
+  bne alone
+  sta picked         ; cancelled: draw again next time
+  beq draw
+alone:
+  lda picked
+  bne counting
+  jsr draw_opponent  ; and a moment to see who it is
+  jmp draw
+counting:
+  lda prev
   eor #$FF
   and pad
   and #BTN_START
-  bne go
-  lda ready_p+1
+  bne one
+  dec countdown
+  bne draw
+one:
+  lda #0
+  beq go
+two:
+  ldx #1
+  jsr select_input
+  lda prev           ; Select, on either pad: back to the title
+  eor #$FF
+  and pad
+  sta tmp
+  lda prev+1
+  eor #$FF
+  and pad+1
+  ora tmp
+  and #BTN_SELECT
+  beq :+
+  jmp load_title
+: lda ready_p
+  and ready_p+1
   beq waiting
   dec countdown
   bne draw
-go:
-  lda #0             ; two people only if player 2 chose for themselves
-  ldy ready_p+1
-  beq :+
-  ldy by_p1
-  bne :+
   lda #1
-: sta versus
-  lda cursor+1       ; an opponent nobody picked may not be your own fighter
-  cmp cursor
-  bne :+
-  tay
-  lda card_to_right,y
-  sta cursor+1
-: jmp load_fight
+go:
+  sta versus
+  jsr music_stop     ; the fight starts its own tune
+  jmp load_fight
 waiting:
   lda #30
   sta countdown
@@ -3052,7 +3078,12 @@ draw:
   ldx #0
   ldy #0             ; player
 player:
-  sty tmp+4
+  cpy #1
+  bne :+
+  lda vs_mode
+  ora picked
+  beq hidden
+: sty tmp+4
   lda cursor,y
   sta tmp+5
   lda ready_p,y
@@ -3061,6 +3092,9 @@ player:
   and #8
   beq label
 shown:
+  lda vs_mode        ; alone on the screen: the whole frame
+  ora picked
+  beq both
   lda cursor
   cmp cursor+1
   bne both
@@ -3102,6 +3136,7 @@ label:
   iny
   cpy #2
   bcc player
+hidden:
   lda #$FF
 : sta OAM,x
   inx
@@ -3413,8 +3448,6 @@ forever:
   beq logo
   cmp #6
   beq again
-  cmp #7
-  beq lost
   cmp #MODE_OPTIONS
   bcc result
   jsr menu_tick
@@ -3436,9 +3469,6 @@ logo:
   jmp ran
 again:
   jsr continue_tick
-  jmp ran
-lost:
-  jsr gameover_tick
   jmp ran
 fight:
   jsr tick
@@ -3477,7 +3507,7 @@ silent:
 not_fight:
   cmp #6
   bne not_again
-  jsr continue_digit
+  jsr continue_blank
   jmp still
 not_again:
   cmp #5
@@ -3485,30 +3515,12 @@ not_again:
   jsr logo_colours
   jmp still
 not_logo:
+  cmp #3             ; the title's arrow
+  beq menu
   cmp #MODE_OPTIONS
-  bcc not_menu
+  bcc still
+menu:
   jsr vq_flush
-  jmp still
-not_menu:
-  cmp #3
-  bne still
-  lda #$3F           ; blink PRESS START: colour 1 of palette 3
-  sta $2006
-  lda #$0D
-  sta $2006
-  lda ticks
-  and #$20
-  beq lit
-  lda #$0F           ; black: the words vanish
-  bne blink
-lit:
-  lda #$30
-blink:
-  sta $2007
-  lda #$20           ; leave the address off the palette
-  sta $2006
-  lda #$00
-  sta $2006
 still:
   inc frame_done
   jmp show
@@ -3673,6 +3685,7 @@ recolour:
 
 .segment "RODATA"
 .segment "LOADDATA"
+.include "build/select_grey.inc"
 select_nt:  .incbin "build/select_nt.bin"
 select_ex:  .incbin "build/select_ex.bin"
 title_nt:   .incbin "build/title_nt.bin"

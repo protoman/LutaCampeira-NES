@@ -17,7 +17,7 @@ art/poses/600.png: art/sprites/trucker.png art/sprites/trucker_002.png tools/cut
 	python3 tools/cut_fighter.py trucker
 art/poses/700.png: art/sprites/spy.png art/sprites/spy_002.png tools/cut_fighter.py
 	python3 tools/cut_fighter.py spy
-build/data.inc build/meta.inc build/sprites.bin &: data/fighters/president.json data/fighters/billionaire.json data/fighters/puton.json art/poses/900.png art/poses/1000.png art/poses/1100.png data/fighters/fighter.json art/poses/800.png art/poses/190.png art/poses/290.png art/poses/345.png data/fighters/trucker.json data/fighters/spy.json art/poses/600.png art/poses/700.png data/fighters/kwon.json data/fighters/gaucho.json data/fighters/cosplayer.json data/fighters/capoeira.json data/fighters/indigena.json art/poses/200.png art/poses/300.png art/poses/400.png art/poses/500.png tools/build_assets.py tools/check.py art/poses/00.png
+build/data.inc build/meta.inc build/sprites.bin &: data/fighters/president.json data/fighters/billionaire.json data/fighters/puton.json art/poses/900.png art/poses/1000.png art/poses/1100.png data/fighters/fighter.json art/poses/800.png art/poses/190.png art/poses/290.png art/poses/345.png data/fighters/trucker.json data/fighters/spy.json art/poses/600.png art/poses/700.png data/fighters/kwon.json data/fighters/gaucho.json data/fighters/cosplayer.json data/fighters/capoeira.json data/fighters/indigena.json art/poses/200.png art/poses/300.png art/poses/400.png art/poses/500.png tools/build_assets.py tools/voicelist.py tools/check.py art/poses/00.png
 	python3 tools/check.py
 	python3 tools/build_assets.py
 art/poses/900.png art/poses/1000.png art/poses/1100.png &: art/sprites/president.png art/sprites/billionaire.png art/sprites/puton.png $(wildcard art/prompts/attach/poses_*_002.png) tools/cut_boss.py tools/cut_fighter.py
@@ -28,7 +28,7 @@ STAGES = korea gaucho cosplayer capoeira indigena trucker spy fighter president 
 STAGE_OUT = build/stages.inc $(foreach s,$(STAGES),build/stage_$s_chr.bin build/stage_$s_nt.bin build/stage_$s_ex.bin)
 $(STAGE_OUT) &: art/backgrounds/clean/president.png art/backgrounds/clean/billionaire.png art/backgrounds/clean/puton.png art/concept_korean_fighter.png art/gaucho.png $(wildcard art/backgrounds/*.webp) $(wildcard art/redraw/*.png art/redraw/*.json) tools/stage.py
 	python3 tools/stage.py
-build/select.inc build/select_chr.bin build/select_nt.bin build/select_ex.bin &: art/player_select.png art/portraits/gaucho.png art/backgrounds/villains.png tools/select.py
+build/select.inc build/select_grey.inc build/select_chr.bin build/select_nt.bin build/select_ex.bin &: art/player_select.png art/portraits/gaucho.png art/backgrounds/villains.png tools/select.py
 	python3 tools/select.py
 build/title.inc build/title_chr.bin build/title_nt.bin build/title_ex.bin &: art/start_screen.webp tools/title.py tools/boldfont.py
 	python3 tools/title.py
@@ -44,15 +44,22 @@ build/end.inc: data/endings.json tools/endings.py tools/boldfont.py $(shell sed 
 build/post.inc build/post_chr.bin build/post_ex.bin &: art/post_fight.png art/sprites/win_loose_poses.png art/wine_loose_trucker_spy.png tools/post_fight.py art/bosses_win_loose_cards.png
 	python3 tools/post_fight.py
 $(ROM): build/post.inc build/post_chr.bin build/post_ex.bin build/end.inc
+build/over.inc build/over_chr.bin &: art/player_select.png art/portraits/gaucho.png art/backgrounds/villains.png tools/gameover.py tools/boldfont.py tools/hudfont.py
+	python3 tools/gameover.py
+$(ROM): build/over.inc build/over_chr.bin
 build/logo.inc build/logo_chr.bin build/logo_data.bin &: art/upperland_logo.png tools/logo.py
 	python3 tools/logo.py
 $(ROM): build/logo.inc build/logo_chr.bin build/logo_data.bin
 build/hud.inc build/hud_chr.bin &: tools/hudfont.py tools/boldfont.py
 	python3 tools/hudfont.py
 $(ROM): build/hud.inc build/hud_chr.bin src/fight.inc src/save.inc
+build/voice.inc: $(wildcard art/sfx/*.wav) tools/voice.py tools/voicelist.py
+	python3 tools/voice.py
+$(ROM): build/voice.inc tools/voice.py
 $(ROM): build/meta.inc src/main.s src/sfx.inc src/mmc5.cfg build/data.inc build/sprites.bin $(STAGE_OUT)
 	ca65 -g -I . -o build/main.o src/main.s
 	ld65 -C src/mmc5.cfg -Ln build/labels.txt -o $@ build/main.o
+	python3 tools/voice.py --rom $@ || { rm -f $@; false; }
 run: $(ROM)
 	QT_QPA_PLATFORM=xcb fceux $(ROM)
 $(ROM): build/menu.inc src/menu.inc src/save.inc

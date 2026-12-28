@@ -1,7 +1,7 @@
 ; What the game remembers: kept in RAM, and copied to the cartridge's battery RAM
 ; at $6000. On a cartridge without it the reads fail the check and the writes are
 ; lost, so progress simply lasts until the power is cut.
-SAVE_LEN = 59        ; "L", "C", version, unlocked, difficulty, time, 2 spare, table, checksum
+SAVE_LEN = 59        ; "L", "C", version, unlocked, difficulty, time, volumes, table, checksum
 SRAM = $6000
 
 .segment "BSS"
@@ -10,6 +10,8 @@ unlocked = save_data+3     ; the three bosses can be chosen
 cheat_at:   .res 1         ; keys of the title screen's code entered so far
 opt_level = save_data+4    ; 0 easy, 1 normal, 2 hard
 opt_time = save_data+5     ; 0 30 s, 1 60 s, 2 99 s
+opt_volume = save_data+6   ; music: 0 high, 1 medium, 2 low, 3 off
+opt_voice = save_data+7    ; 0 loud, 1 soft, 2 off
 save_table = save_data+8   ; 5 lines of 4 letters and 6 digits
 
 .segment "RODATA"
@@ -104,6 +106,7 @@ good:
   bcc taken
   lda #0
   sta cheat_at
+  sta title_row      ; back to game start
   lda #1
   sta unlocked
   jsr save_store

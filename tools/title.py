@@ -21,8 +21,8 @@ FONT = {k: v.split() for k, v in {
  ")": "01000 00100 00010 00010 00010 00100 01000", "0": "01110 10001 10011 10101 11001 10001 01110",
  "2": "01110 10001 00001 00010 00100 01000 11111", "6": "00110 01000 10000 11110 10001 10001 01110"}.items()}
 
-def big(img, y, s):
-    x0 = (256 - len(s) * 8) // 2
+def big(img, y, s, x0=None):
+    x0 = (256 - len(s) * 8) // 2 if x0 is None else x0
     for i, ch in enumerate(s):
         for row, bits in enumerate(BOLD.get(ch, [])):
             for col, bit in enumerate(bits):
@@ -54,8 +54,10 @@ a[a.max(axis=2) < 80] = NAVY
 screen = Image.fromarray(a)
 W, P, B = NES[0x30], NES[0x31], NES[0x21]
 text(screen, 137, "GUERREIROS DO MUNDO", [W, W, W, P, P, B, B], bold=True)
-big(screen, 168, "PRESS START")
-big(screen, 200, "(C) 2026 UPPERLAND STUDIOS")
+big(screen, 152, "GAME START", 88)        # the menu: the game puts an arrow in column 9
+big(screen, 168, "VERSUS", 88)
+big(screen, 184, "OPTIONS", 88)
+big(screen, 208, "(C) 2026 UPPERLAND STUDIOS")
 
 def dist(px, c):
     e = px - np.array(c, float)
@@ -71,7 +73,7 @@ def index(*c):
 def cost(pal, members):
     return np.minimum(err[list(pal)][:, members].min(axis=0), black[members]).sum(axis=1)
 
-# palettes 0 and 1 are fitted to the logo; 2 is the small text; 3 is PRESS START, which blinks
+# palettes 0 and 1 are fitted to the logo; 2 is the small text; 3 is the menu arrow, all white
 logo = np.arange(960) < 17 * 32
 warm = [codes.index(c) for c in (0x07, 0x16, 0x17, 0x27, 0x28, 0x38, 0x30)]
 triples = list(itertools.combinations(warm, 3))
@@ -85,7 +87,6 @@ for _ in range(8):
             pals[k] = min(triples, key=lambda t: cost(t, members).sum())
 owner = np.full(960, 2)
 owner[everywhere] = np.stack([cost(p, everywhere) for p in pals[:2]]).argmin(axis=0)
-owner[21 * 32:22 * 32] = 3
 
 tiles, nt, ex = {bytes(16): 0}, bytearray(), bytearray()
 out = np.zeros((960, 64, 3), np.uint8)

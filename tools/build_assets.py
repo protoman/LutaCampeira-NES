@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from PIL import Image, ImageDraw
 
+from voicelist import voice_of
 FIGHTERS = [json.loads(Path(f"data/fighters/{n}.json").read_text()) for n in ("kwon", "gaucho", "cosplayer", "capoeira", "indigena", "trucker", "spy", "fighter", "president", "billionaire", "puton")]
 BANK_SIZE = 64                  # 8x16 sprites in one 2 KB bank
 FIRST_BANK = 128                # sprite banks start after 256 KB of background tiles
@@ -206,6 +207,7 @@ banks[0] += [small(star)]
 assert len(banks[0]) <= BANK_SIZE, "effects bank is full"
 
 moves, infos, special, chars = [], [], [], []
+voices = []      # the voice each move shouts, or 0 (tools/voicelist.py)
 glow = []        # moves during which the fighter shines purple: Puton's flying ram
 MOTIONS = [None, "qcf", "qcb", "dp", "charge_b_f", "charge_d_u", "mash"]
 STANCES = ["stand", "crouch", "jump"]
@@ -271,6 +273,7 @@ for c, F in enumerate(FIGHTERS):
 
     own = [0] * SPECIAL_SIZE
     for m, mv in F["moves"].items():
+        voices.append(voice_of(F["id"], m))
         glow.append(int(F["id"] == "puton" and m.startswith("ram_")))
         moves.append(dict(mv, steps=[(frame(f), t) for f, t in mv["steps"]]))
         inp = mv["input"]
@@ -317,6 +320,7 @@ table("walk_back", walk_b)
 table("idle_cycle", idle_c)
 table("move_sfx", [1 if m["input"]["button"] == "A" else 2 for m in moves])
 table("move_damage", [m["damage"] for m in moves])
+table("move_voice", voices)
 table("move_chip", [max(1, m["damage"] // 4) if m["input"].get("motion") else 0 for m in moves])
 def script(m):
     i = m["input"]

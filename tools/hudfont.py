@@ -7,7 +7,7 @@ from boldfont import BOLD
 CHARS = " 0123456789ACDEFGHIKLMNOPRSTUVW.!?BJQXYZ,'-:>ÉÔ"
 # 16 tiles each, centred on the top line of the fight; the order gives the message numbers
 MESSAGES = ["", "ROUND 1", "ROUND 2", "ROUND 3", "FINAL ROUND", "FIGHT!", "K.O.", "TIME UP", "DRAW", "PAUSE"]
-TEXTS = {"continue": "CONTINUE?", "gameover": "GAME OVER"}
+TEXTS = {}                  # (the game over screen: tools/gameover.py)
 
 chr_data = bytearray()
 for ch in CHARS:

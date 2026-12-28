@@ -3,7 +3,7 @@
 
 Each picture file holds its screens one above the other on black. A screen is a full static
 background (MMC5 extended attributes): the picture on top, the story text below it."""
-import itertools, json
+import itertools, json, textwrap
 from pathlib import Path
 import numpy as np
 from PIL import Image
@@ -13,6 +13,8 @@ from boldfont import BOLD
 ORDER = "kwon gaucho cosplayer capoeira indigena trucker spy fighter president billionaire puton".split()
 ART_W, ART_H, ART_Y = 256, 168, 8          # room for the picture; the text is below it
 TEXT_Y, LINE = 184, 10
+COLUMNS = 28                               # the longest line of story text
+ARROW_X, ARROW_Y = 236, 220                # "press a button", bottom right
 TILE_BYTES, PER_BANK = 16384, 7            # graphics per screen; screens per 16 KB of PRG
 
 # the colours FCEUX shows for the NES codes used here
@@ -27,29 +29,6 @@ CODES = list(RGB)
 OPTIONAL = {0x18}
 COLS = np.array([RGB[c] for c in CODES], float)
 WEIGHT = np.array([2, 4, 3], float)
-
-FONT = {k: v.split() for k, v in {
- "A":"01110 10001 10001 11111 10001 10001 10001","B":"11110 10001 11110 10001 10001 10001 11110",
- "C":"01110 10001 10000 10000 10000 10001 01110","D":"11110 10001 10001 10001 10001 10001 11110",
- "E":"11111 10000 10000 11110 10000 10000 11111","F":"11111 10000 10000 11110 10000 10000 10000",
- "G":"01110 10001 10000 10111 10001 10001 01110","H":"10001 10001 10001 11111 10001 10001 10001",
- "I":"11111 00100 00100 00100 00100 00100 11111","J":"00111 00010 00010 00010 00010 10010 01100",
- "K":"10001 10010 10100 11000 10100 10010 10001","L":"10000 10000 10000 10000 10000 10000 11111",
- "M":"10001 11011 10101 10101 10001 10001 10001","N":"10001 11001 10101 10101 10011 10001 10001",
- "O":"01110 10001 10001 10001 10001 10001 01110","P":"11110 10001 10001 11110 10000 10000 10000",
- "Q":"01110 10001 10001 10001 10101 10010 01101","R":"11110 10001 10001 11110 10100 10010 10001",
- "S":"01111 10000 10000 01110 00001 00001 11110","T":"11111 00100 00100 00100 00100 00100 00100",
- "U":"10001 10001 10001 10001 10001 10001 01110","V":"10001 10001 10001 10001 10001 01010 00100",
- "W":"10001 10001 10001 10101 10101 11011 10001","X":"10001 01010 00100 00100 00100 01010 10001",
- "Y":"10001 10001 01010 00100 00100 00100 00100","Z":"11111 00001 00010 00100 01000 10000 11111",
- "!":"00100 00100 00100 00100 00100 00000 00100","?":"01110 10001 00001 00010 00100 00000 00100",
- ".":"00000 00000 00000 00000 00000 00000 00100",",":"00000 00000 00000 00000 00000 00100 01000",
- ":":"00000 00100 00000 00000 00000 00100 00000","'":"00100 00100 01000 00000 00000 00000 00000",
- "/":"00001 00001 00010 00100 01000 10000 10000",
- "-":"00000 00000 00000 01110 00000 00000 00000"}.items()}
-
-# accented letters: the plain one with a mark two rows above it
-ACCENTS = {"É": ("E", [(3, -2), (2, -1)]), "Ô": ("O", [(2, -2), (1, -1), (3, -1)])}
 
 def panels(path):
     """The pictures of a file, top to bottom, without the black around them."""
@@ -80,22 +59,6 @@ def shrink(a, banned):
     count[..., CODES.index(0x0F)] *= 1.3                   # thin outlines survive
     return count.argmax(-1)
 
-def write(img, top, lines):
-    """Centred lines of text, the first one at height top."""
-    for n, s in enumerate(lines):
-        assert len(s) <= 42, f"text line too long ({len(s)} of 42): {s}"
-        x = (256 - 6 * len(s)) // 2
-        for ch in s:
-            base, marks = ACCENTS.get(ch, (ch, []))
-            assert ch == " " or base in FONT, f"no letter for {ch!r}"
-            for col, row in marks:
-                img[top + n * LINE + row, x + col] = CODES.index(0x30)
-            for row, bits in enumerate(FONT.get(base, [])):
-                for col, bit in enumerate(bits):
-                    if bit == "1":
-                        img[top + n * LINE + row, x + col] = CODES.index(0x30)
-            x += 6
-
 def write_bold(img, top, s):
     """One centred line in the start screen's lettering."""
     x = (256 - 8 * len(s)) // 2
@@ -112,8 +75,23 @@ def screen(art, lines):
         h, w = art.shape
         x, y = (256 - w) // 2, ART_Y + (ART_H - h) // 2
         img[y:y + h, x:x + w] = art
-    write(img, TEXT_Y, lines)
+    lines = wrap(" ".join(lines))
+    assert len(lines) <= 3, f"story text too long for one screen: {lines}"
+    for n, line in enumerate(lines):
+        write_bold(img, TEXT_Y + n * LINE, line)
+    for row in range(4):                               # an arrow pointing down
+        img[ARROW_Y + row, ARROW_X + row:ARROW_X + 7 - row] = CODES.index(0x30)
     return img
+
+def wrap(text):
+    """As few lines as possible, and of those the most even."""
+    best = textwrap.wrap(text, COLUMNS)
+    for width in range(COLUMNS - 1, 0, -1):
+        lines = textwrap.wrap(text, width, break_long_words=False)
+        if len(lines) > len(best) or max(map(len, lines)) > width:
+            break
+        best = lines
+    return best
 
 def convert(img, banned=(), favour=()):
     """-> 4 palettes, 960 tiles as name and extended-attribute bytes, the tile graphics, a preview."""
@@ -185,7 +163,7 @@ for name, e in json.loads(Path("data/endings.json").read_text()).items():
 # the warning shown at power on, stored as one more screen
 warning = np.full((240, 256), CODES.index(0x0F))
 for top, line in ((88, "THIS GAME IS A PARODY."), (104, "IT CONTAINS ADULT THEMES."),
-                  (120, "NOT FOR MINORS/UNDERAGE."), (160, "PRESS START")):
+                  (120, "NOT FOR MINORS/UNDERAGE.")):
     write_bold(warning, top, line)
 warn_at = len(data)
 store(*convert(warning, [CODES.index(c) for c in OPTIONAL]))

@@ -3,6 +3,8 @@
 ; A song is either note lists (converted from MIDI) or a register stream (see tools/songs.py).
 
 .proc music_stop
+  lda #$0F           ; a voice may have left the channels off
+  sta $4015
   lda #0
   sta m_on
   lda #$30
@@ -192,6 +194,7 @@ channel:
   lda sfx_pulse      ; a hit is sounding on the first pulse
   bne second
   lda m_regs
+  jsr quieter
   sta $4000
   lda m_regs+1
   sta $4002
@@ -202,6 +205,7 @@ channel:
   sta $4003
 second:
   lda m_regs+3
+  jsr quieter
   sta $4004
   lda m_regs+4
   sta $4006
@@ -211,6 +215,7 @@ second:
   sta m_hi2
   sta $4007
 : lda m_regs+6
+  jsr triangle
   sta $4008
   lda m_regs+7
   sta $400A
@@ -222,6 +227,7 @@ second:
 : lda sfx_busy       ; a sound effect owns the noise channel
   bne done
   lda m_regs+9
+  jsr quieter
   sta $400C
   lda m_regs+10
   sta $400E
@@ -347,6 +353,7 @@ lead_pitch:
   sta $4007
 : pla
 lead_volume:
+  jsr quieter
   sta $4004
 
   ; harmony: pulse 1, unless a hit is sounding there
@@ -372,6 +379,7 @@ harmony_pitch:
   sta $4003
 : pla
 harmony_volume:
+  jsr quieter
   sta $4000
 
 bass:
@@ -382,6 +390,7 @@ bass:
   sta $4008
   bne drums
 : lda #$FF
+  jsr triangle
   sta $4008
   lda tri_lo-25,y
   sta $400A
@@ -408,6 +417,7 @@ drums:
 quiet:
   lda #$30
 write:
+  jsr quieter
   sta $400C
 done:
   rts

@@ -51,25 +51,32 @@ def screen(label, *lines):
         b += [row, (32 - len(s)) // 2 if col is None else col, pal] + t(s) + [255]
     data(label, b + [255])
 
+# the small screens: in the bank that is mapped while the game runs
+out.append('.pushseg\n.segment "RODATA"')
 screen("scr_options", (5, None, 1, "OPTIONS"), (9, 6, 0, "DIFFICULTY"), (11, 6, 0, "ROUND TIME"),
-       (13, 6, 0, "MUSIC TEST"), (15, 6, 0, "SOUND TEST"), (17, 6, 0, "SCORES"), (19, 6, 0, "BACK"),
-       (24, None, 0, "A: PLAY OR CHOOSE  B: BACK"))
+       (13, 6, 0, "MUSIC VOLUME"), (15, 6, 0, "VOICES"), (17, 6, 0, "MUSIC TEST"), (19, 6, 0, "SOUND TEST"),
+       (21, 6, 0, "SCORES"), (23, 6, 0, "BACK"), (26, None, 0, "A: PLAY OR CHOOSE  B: BACK"))
 screen("scr_scores", (5, None, 1, "BEST SCORES"), (24, None, 0, "PRESS A"))
 screen("scr_name", (5, None, 1, "NEW HIGH SCORE"), (10, 10, 0, "SCORE"), (13, None, 0, "ENTER YOUR NAME"),
        (21, None, 0, "UP DOWN: LETTER"), (23, None, 0, "A: NEXT  B: BACK"))
+out.append(".popseg")
+# the long texts live in the loading bank: map it (BANK_LOAD) to read them
+out.append('.pushseg\n.segment "LOADDATA"')
 for i, lines in enumerate(BIOS):
     assert len(lines) <= 6 and max(map(len, lines)) <= 28, lines
     screen(f"bio{i}", *[(14 + 2 * k, None, 0, s) for k, s in enumerate(lines)])
 for i, lines in enumerate(TAUNTS):
     assert len(lines) <= 2 and max(map(len, lines)) <= 30, lines
     screen(f"taunt{i}", *[(27 + k, None, 3, s) for k, s in enumerate(lines)])
+out.append(".popseg")
 for name in ("bio", "taunt"):
     out.append(f"{name}_lo: .lobytes " + ",".join(f"{name}{i}" for i in range(11)))
     out.append(f"{name}_hi: .hibytes " + ",".join(f"{name}{i}" for i in range(11)))
 
-data("txt_title_opt", t("SELECT: OPTIONS"))
 data("txt_score", t("SCORE "))
-data("txt_levels", t("EASY  ") + t("NORMAL") + t("HARD  "))
+# the words of difficulty (0-2), music volume (3-6) and voices (7-9), six letters each
+data("txt_words", [c for w in ("EASY", "NORMAL", "HARD", "HIGH", "MEDIUM", "LOW", "OFF", "LOUD", "SOFT", "OFF")
+                   for c in t(w.ljust(6))])
 data("time_tens", [3, 6, 9])
 data("time_units", [0, 0, 9])
 data("name_chars", t("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 "))

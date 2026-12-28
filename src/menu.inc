@@ -18,6 +18,8 @@ score:      .res 6       ; player 1's, most significant digit first
 after:      .res 1       ; where to go when the score screens are done
 rank:       .res 1
 opt_row:    .res 1
+title_row:  .res 1       ; 0 game start, 1 versus, 2 options
+arrow_n:    .res 1       ; which line of the title is redrawn
 opt_music:  .res 1
 opt_sound:  .res 1
 name_at:    .res 1
@@ -241,27 +243,70 @@ live:
 .proc title_extra    ; the screen is off
   lda #2
   sta $5104
-  lda #$22           ; row 23, column 8
-  sta $2006
-  lda #$E8
-  sta $2006
-  ldx #0
-: lda txt_title_opt,x
-  sta $2007
-  lda #HUD_BANK      ; palette 0 of the title: white enough
-  sta $5EE8,x
-  inx
-  cpx #15
-  bne :-
+  lda #HUD_BANK|$C0  ; the arrow's places: palette 3
+  sta $5E69
+  sta $5EA9
+  sta $5EE9
+  ldx #0             ; (vq_flush uses X)
+  jsr arrow_at
+  jsr vq_flush
+  ldx #1
+  jsr arrow_at
+  jsr vq_flush
+  ldx #2
+  jsr arrow_at
+  jsr vq_flush
   lda #0
   sta idle_t
   sta idle_t+1
   rts
 .endproc
 
+.proc arrow_at       ; queue menu line X: the arrow if it is the chosen one. Keeps X.
+  lda #MENU_SPACE
+  cpx title_row
+  bne :+
+  lda #MENU_POINT
+: sta vq_buf
+  lda #$22
+  sta vq_hi
+  lda arrow_lo,x
+  sta vq_lo
+  lda #1
+  sta vq_n
+  rts
+arrow_lo: .byte $69, $A9, $E9    ; column 9 of rows 19, 21 and 23
+.endproc
+
+.proc title_move     ; A = keys newly pressed. Keeps A, so the secret code sees them too.
+  pha
+  and #BTN_UP
+  beq :+
+  lda title_row
+  beq :+
+  dec title_row
+: pla
+  pha
+  and #BTN_DOWN
+  beq :+
+  lda title_row
+  cmp #2
+  bcs :+
+  inc title_row
+: pla
+  rts
+.endproc
+
 ; A = keys newly pressed on the title. Carry set if dealt with here.
 .proc title_hook
   sta new
+  ldx arrow_n        ; one of the three lines each frame
+  inx
+  cpx #3
+  bcc :+
+  ldx #0
+: stx arrow_n
+  jsr arrow_at
   lda pad
   beq quiet
   lda #0
@@ -284,8 +329,15 @@ quiet:
   rts
 awake:
   lda new
-  and #BTN_SELECT
+  and #(BTN_A|BTN_START)
   beq no
+  lda title_row
+  cmp #2
+  beq :+
+  sta vs_mode        ; game start or versus: the title goes on to the selection
+  clc
+  rts
+:
   lda #0
   sta opt_row
   jsr load_options
@@ -476,8 +528,6 @@ row:
 : inc tmp
   dec tmp+6
   bne row
-  lda #BANK_PLAY
-  sta $5115
   jsr bio_who
   tax
   lda bio_lo,x
@@ -485,7 +535,9 @@ row:
   lda bio_hi,x
   sta ptr+1
   lda #HUD_BANK
-  jsr print
+  jsr print          ; the bio is in the same bank as the card
+  lda #BANK_PLAY
+  sta $5115
   lda #0
   sta bio_t
   sta bio_t+1
@@ -580,14 +632,14 @@ fight:
   beq :+
   dec opt_row
   bpl :+
-  lda #5
+  lda #7
   sta opt_row
 : lda new
   and #(BTN_DOWN|BTN_SELECT)
   beq :+
   inc opt_row
   lda opt_row
-  cmp #6
+  cmp #8
   bcc :+
   lda #0
   sta opt_row
@@ -606,9 +658,15 @@ fight:
   iny
 : sty tmp
   ldx opt_row
-  cpx #2
+  cpx #4
   bcs tests
-  lda new            ; difficulty and time: A steps forward too
+  cpx #2             ; the volumes are listed loudest first: right is louder
+  bcc :+
+  lda #0
+  sec
+  sbc tmp
+  sta tmp
+: lda new            ; settings: A steps forward too
   and #BTN_A
   beq :+
   inc tmp
@@ -616,14 +674,16 @@ fight:
   clc
   adc tmp
   bpl :+
-  lda #2
-: cmp #3
+  lda opt_count,x
+  sec
+  sbc #1
+: cmp opt_count,x
   bcc :+
   lda #0
 : sta opt_level,x
   jmp draw
 tests:
-  cpx #2
+  cpx #4
   bne sounds
   lda opt_music
   clc
@@ -646,14 +706,14 @@ tests:
   sta $5115
   jmp draw
 sounds:
-  cpx #3
+  cpx #5
   bne others
   lda opt_sound
   clc
   adc tmp
   bpl :+
   lda #2
-: cmp #3
+: cmp #5
   bcc :+
   lda #0
 : sta opt_sound
@@ -671,7 +731,7 @@ others:
   lda new
   and #BTN_A
   beq draw
-  cpx #4
+  cpx #6
   bne leave
   jsr save_store
   lda #NEXT_OPTIONS
@@ -687,11 +747,11 @@ draw:                ; one line a frame: its pointer, then its value
   and #1
   bne :+
   inx
-  cpx #6
+  cpx #8
   bcc :+
   ldx #0
 : stx row_at
-  txa                ; rows 9, 11 ... 19
+  txa                ; rows 9, 11 ... 23
   asl a
   clc
   adc #9
@@ -727,17 +787,24 @@ draw:                ; one line a frame: its pointer, then its value
   sta vq_lo
   lda #MENU_SPACE
   sta vq_buf
-  cpx #0
-  bne not_level
-  lda opt_level
-  asl a
+  cpx #1
+  beq time
+  cpx #4
+  beq music
+  cpx #5
+  beq sound
+  bcs nothing
+  lda opt_level,x    ; a word for the setting
+  clc
+  adc opt_word,x
   sta tmp
   asl a
   clc
-  adc tmp            ; * 6
+  adc tmp
+  asl a              ; * 6
   tay
   ldx #0
-: lda txt_levels,y
+: lda txt_words,y
   sta vq_buf,x
   iny
   inx
@@ -746,9 +813,7 @@ draw:                ; one line a frame: its pointer, then its value
   stx vq_n
 done:
   rts
-not_level:
-  cpx #1
-  bne not_time
+time:
   ldy opt_time
   lda time_tens,y
   clc
@@ -761,14 +826,10 @@ not_level:
   lda #2
   sta vq_n
   rts
-not_time:
-  cpx #2
-  bne not_music
+music:
   lda opt_music
   jmp number
-not_music:
-  cpx #3
-  bne nothing
+sound:
   lda opt_sound
 number:              ; A + 1 as two digits
   clc
@@ -790,6 +851,209 @@ nothing:
   lda #0
   sta vq_n
   rts
+.endproc
+
+opt_count: .byte 3, 3, 4, 3   ; choices of the four settings
+opt_word:  .byte 0, 0, 3, 7   ; where each one's words start
+
+; the selection screen's third row, blanked while the bosses are locked. The screen is off,
+; BANK_LOAD is mapped and ExRAM is writable. The screen's first tile is a blank one.
+.proc hide_bosses
+  lda unlocked
+  bne done
+  lda #$22           ; rows 19 to 24
+  sta $2006
+  lda #$60
+  sta $2006
+  ldx #192
+: lda select_nt
+  sta $2007
+  lda select_ex
+  sta $5E5F,x
+  dex
+  bne :-
+done:
+  rts
+.endproc
+
+; A = a song: start it, unless it is already playing. BANK_PLAY is mapped again after.
+.proc play_song
+  ldy m_on
+  beq start
+  cmp m_kind
+  beq done
+start:
+  pha
+  jsr music_stop
+  pla
+  sta m_kind
+  lda #BANK_MUSIC
+  sta $5115
+  jsr music_start
+  lda #BANK_PLAY
+  sta $5115
+done:
+  rts
+.endproc
+
+; A = player 1's character -> carry clear and A = whom to fight next, drawn from the eight
+; not yet beaten and then the bosses in their order; carry set if none is left.
+.proc next_opponent
+  sta tmp+4
+  ldy #7
+  ldx #0             ; how many could it be
+count:
+  cpy tmp+4
+  beq :+
+  lda beaten,y
+  bne :+
+  inx
+: dey
+  bpl count
+  txa
+  beq bosses
+  stx tmp+5
+  jsr random
+  eor frame
+: cmp tmp+5          ; the remainder
+  bcc :+
+  sbc tmp+5
+  bcs :-
+: tax
+  ldy #7
+find:
+  cpy tmp+4
+  beq :+
+  lda beaten,y
+  bne :+
+  dex
+  bmi found
+: dey
+  bpl find
+found:
+  tya
+  clc
+  rts
+bosses:
+  ldx #0
+each:
+  ldy boss_order,x
+  cpy tmp+4
+  beq :+
+  lda beaten,y
+  beq found
+: inx
+  cpx #3
+  bne each
+  sec
+  rts
+boss_order: .byte 9, 8, 10    ; the billionaire, the president, Puton
+.endproc
+
+.proc draw_opponent
+  ldy cursor
+  lda card_char,y
+  jsr next_opponent
+  bcc :+
+  lda tmp+4          ; all beaten already: the neighbour will do
+  eor #1
+: tay
+  lda char_card,y
+  sta cursor+1
+  lda #1
+  sta picked
+  lda #90
+  sta countdown
+  rts
+.endproc
+
+; the selection screen is being drawn: coming from the title, a new run begins
+.proc new_run
+  lda keep_run
+  bne done
+  ldx #NUM_CHARS-1
+  lda #0
+: sta beaten,x
+  dex
+  bpl :-
+  jsr score_reset
+done:
+  lda #0
+  sta keep_run
+  rts
+.endproc
+
+; the cards of the beaten fighters, in grey. The screen is off, BANK_LOAD is mapped.
+.proc grey_beaten
+  ldx #NUM_CHARS-1
+fighter:
+  lda beaten,x
+  beq next
+  ldy card_of,x      ; (char_card is in the bank that is mapped away here)
+  cpy #8
+  bcc :+
+  lda unlocked
+  beq next
+: lda grey_lo,y
+  sta ptr
+  lda grey_hi,y
+  sta ptr+1
+  lda card_row_lo,y
+  sta tmp
+  lda card_row_hi,y
+  sta tmp+1
+  lda card_rows,y
+  sta tmp+2
+row:
+  lda tmp+1
+  ora #$20
+  sta $2006
+  lda tmp
+  sta $2006
+  lda tmp            ; the same place in ExRAM
+  sta fptr
+  lda tmp+1
+  ora #$5C
+  sta fptr+1
+  ldy #0
+: lda (ptr),y
+  sta $2007
+  iny
+  cpy #8
+  bne :-
+: lda (ptr),y        ; the row's attributes follow its tiles
+  pha
+  tya
+  sec
+  sbc #8
+  tay
+  pla
+  sta (fptr),y
+  tya
+  clc
+  adc #9
+  tay
+  cpy #16
+  bne :-
+  lda ptr
+  clc
+  adc #16
+  sta ptr
+  bcc :+
+  inc ptr+1
+: lda tmp
+  clc
+  adc #32
+  sta tmp
+  bcc :+
+  inc tmp+1
+: dec tmp+2
+  bne row
+next:
+  dex
+  bpl fighter
+  rts
+card_of: .byte 0, 4, 3, 6, 7, 2, 5, 1, 8, 9, 10    ; as char_card
 .endproc
 
 ; ---- scores ----
@@ -1072,13 +1336,11 @@ line:
   beq options
   ldy f_char         ; the champion's ending, if there is one
   lda end_first,y
-  bmi select
+  bmi title
   sta end_at
   lda end_count,y
   sta end_left
   jmp load_ending
-select:
-  jmp load_select
 options:
   jmp load_options
 title:

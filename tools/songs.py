@@ -1,7 +1,7 @@
 """Stage music other than the MIDI file: register streams for build/music.inc.
 
 Two sources. The tunes in art/music/other/ were recorded from their .nsf files by
-nsf_capture.py. The others are FamiTracker modules, converted by ftm_music.py. Both give eleven
+nsf_capture.py, or converted from .pt3 modules by pt3_capture.py. The others are FamiTracker modules, converted by ftm_music.py. Both give eleven
 registers per frame, stored here as four channels, each cut into blocks; equal blocks are kept
 once. A block is records of [ticks * 8 + mask, the registers in the mask] and ends in 0. The
 lists of blocks are in PRG banks 13 and 30 as (bank, address); the blocks fill banks 14 to 29."""
@@ -16,6 +16,7 @@ FOLDERS = ("other", "ending")                    # recordings are in art/music/<
 STAGES = ["lone_fighter", None, "nes_19-upbeat", "nes_11-soft_then_loud", "nes_07-simple", "nes_23-chill",
           "intruder_alert", "car_chase", "encounter", "downhill_in_a_dumpster", "nes_02-doom"]
 FALLBACK = "nes_07-jazz"
+TITLE, SELECT = "p_pp", "snowball_game"          # the start and player selection screens
 # the tune of each fighter's ending, by its mood (there are fewer tunes than endings)
 ENDINGS = ["after_the_rain",             # Taekwon: home, and someone waiting
            "after_the_rain",             # Rodrigo: the same
@@ -123,7 +124,7 @@ def convert(name):
 def build(have_midi):
     """Assembly for all the songs."""
     assert len(set(STAGES + [FALLBACK])) == len(STAGES) + 1, "two stages share a tune"
-    names = list(dict.fromkeys([n or FALLBACK for n in STAGES if n or not have_midi] + ENDINGS))
+    names = list(dict.fromkeys([n or FALLBACK for n in STAGES if n or not have_midi] + ENDINGS + [TITLE, SELECT]))
     songs = {n: convert(n) for n in names}
     kept, banks = {}, [[0, []] for _ in range(SONG_BANKS)]     # block -> label; used, lines
     for n in names:
@@ -165,5 +166,7 @@ def build(have_midi):
     out.append("stage_song:  .byte " + ",".join(
         "$FF" if n is None and have_midi else str(names.index(n or FALLBACK)) for n in STAGES))
     out.append("ending_song: .byte " + ",".join(str(names.index(n)) for n in ENDINGS))
+    out.append(f"TITLE_SONG = {names.index(TITLE)}")
+    out.append(f"SELECT_SONG = {names.index(SELECT)}")
     out.append('.segment "MUSIC"')
     return out

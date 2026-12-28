@@ -110,11 +110,12 @@ def index(*c):
     return tuple(codes.index(v) for v in c)
 
 # start from title, skin, green and blue-grey, then refine
-pals = [index(0x16, 0x28, 0x30), index(0x07, 0x27, 0x11), index(0x1A, 0x27, 0x11), index(0x01, 0x10, 0x30)]
+# (the last one stays grey, for the cards of the fighters already beaten)
+pals = [index(0x16, 0x28, 0x30), index(0x07, 0x27, 0x11), index(0x1A, 0x27, 0x11), index(0x00, 0x10, 0x30)]
 for _ in range(8):
     costs = np.stack([cost(p) for p in pals])
     owner = costs.argmin(axis=0)
-    new = [best_palette(np.where(owner == k)[0]) if (owner == k).any() else pals[k] for k in range(4)]
+    new = [best_palette(np.where(owner == k)[0]) if (owner == k).any() else pals[k] for k in range(3)] + [pals[3]]
     if new == pals:
         break
     pals = new
@@ -133,7 +134,29 @@ for t in range(960):
     n = tiles.setdefault(lo + hi, len(tiles))
     nt.append(n & 255)
     ex.append(int(owner[t]) << 6 | FIRST_BANK + (n >> 8))
+# each card again in grey: 8 columns, row by row, the tiles then their attributes
+CARD_AT = [(6, x) for x in (0, 8, 16, 24)] + [(12, x) for x in (0, 8, 16, 24)] + [(19, x) for x in (2, 12, 22)]
+grey_data = []
+for card, (top, left) in enumerate(CARD_AT):
+    bytes_of = []
+    for row in range(top, top + (7 if 4 <= card < 8 else 6)):
+        names, attributes = [], []
+        for t in range(row * 32 + left, row * 32 + left + 8):
+            light = out[t].astype(float) @ (.3, .6, .1)
+            idx = np.digitize(light, (40, 100, 190))
+            lo = bytes(sum((int(idx[r * 8 + c]) & 1) << (7 - c) for c in range(8)) for r in range(8))
+            hi = bytes(sum((int(idx[r * 8 + c]) >> 1) << (7 - c) for c in range(8)) for r in range(8))
+            n = tiles.setdefault(lo + hi, len(tiles))
+            names.append(n & 255)
+            attributes.append(3 << 6 | FIRST_BANK + (n >> 8))
+        bytes_of += names + attributes
+    grey_data.append(bytes_of)
 assert len(tiles) <= 1024, "selection screen has too many tiles"
+Path("build/select_grey.inc").write_text(
+    "".join(f"grey{i}:\n" + "".join("  .byte " + ",".join(map(str, d[j:j + 16])) + "\n" for j in range(0, len(d), 16))
+            for i, d in enumerate(grey_data))
+    + "grey_lo: .lobytes " + ",".join(f"grey{i}" for i in range(11)) + "\n"
+    + "grey_hi: .hibytes " + ",".join(f"grey{i}" for i in range(11)) + "\n")
 
 Path("build/select_chr.bin").write_bytes(b"".join(tiles).ljust(16384, b"\0"))
 Path("build/select_nt.bin").write_bytes(nt + bytes(64))

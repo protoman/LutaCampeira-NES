@@ -1,8 +1,11 @@
-; Sound effects on the APU: noise for swishes, noise plus pulse 1 for a landed hit.
+; Sound effects on the APU: noise for swishes, noise plus pulse 1 for a landed hit,
+; pulse 1 for the select screen.
 ; One row per frame, $FF ends an effect.
 SFX_HIT = 3
-sfx_start:    .byte 0,21,50
-sfx_priority: .byte 1,1,2           ; a hit is not cut off by a swish
+SFX_MOVE = 4         ; the cursor changes fighter
+SFX_PICK = 5         ; a fighter is chosen
+sfx_start:    .byte 0,21,50,83,96
+sfx_priority: .byte 1,1,2,1,2       ; a hit or a pick is not cut off
 sfx_data:
   .byte $34,$05,$B0,$00
   .byte $37,$04,$B0,$00
@@ -27,6 +30,25 @@ sfx_data:
   .byte $33,$0E,$B3,$F8
   .byte $31,$0E,$B1,$FF
   .byte $FF
+  .byte $30,$00,$B8,$7E
+  .byte $30,$00,$B5,$7E
+  .byte $30,$00,$B2,$7E
+  .byte $FF
+  .byte $30,$00,$B9,$A9
+  .byte $30,$00,$B8,$A9
+  .byte $30,$00,$B7,$A9
+  .byte $30,$00,$B9,$70
+  .byte $30,$00,$B8,$70
+  .byte $30,$00,$B7,$70
+  .byte $30,$00,$B9,$54
+  .byte $30,$00,$B9,$54
+  .byte $30,$00,$B7,$54
+  .byte $30,$00,$B6,$54
+  .byte $30,$00,$B4,$54
+  .byte $30,$00,$B3,$54
+  .byte $30,$00,$B2,$54
+  .byte $30,$00,$B1,$54
+  .byte $FF
 
 .proc sfx_init
   lda #$0F           ; both pulses, triangle and noise
@@ -43,7 +65,7 @@ sfx_data:
   rts
 .endproc
 
-; A = effect 1..3. Keeps X and Y.
+; A = effect 1..5. Keeps X and Y.
 .proc sfx_play
   sty sfx_y
   tay
@@ -54,8 +76,12 @@ sfx_data:
   lda sfx_start-1,y
   sta sfx_pos
   cpy #SFX_HIT
-  bne :+
-  lda #$02           ; pulse period high byte
+  bcc :+             ; swishes use the noise only
+  lda #$02           ; pulse period high byte: low for a hit
+  cpy #SFX_HIT
+  beq high
+  lda #0             ; high for the menu blips
+high:
   sta $4003
   lda #$FF
   sta m_hi1          ; the music rewrites it afterwards
@@ -66,6 +92,119 @@ done:
   ldy sfx_y
   rts
 .endproc
+
+; The DMC plays the voices on its own. Each sits in a copy of this bank (tools/voice.py),
+; so mapping its bank in leaves the running code where it was.
+.pushseg
+.segment "CODE2"
+.include "build/voice.inc"
+
+.proc call_voice     ; A = voice: the round calls, with the music silent. Keeps X.
+  ldy opt_voice
+  cpy #2             ; voices off: the music goes on
+  beq none
+  pha
+  lda #0
+  sta $4015
+  pla
+  jsr cue_voice
+  lda #$10
+  sta $4015
+none:
+  rts
+.endproc
+.proc shout          ; A = voice: a special's name, over the music. Keeps X.
+  ldy opt_voice
+  cpy #2
+  beq none
+  pha
+  lda #$0F           ; DMC off, the rest untouched
+  sta $4015
+  pla
+  jsr cue_voice
+  lda #$1F
+  sta $4015
+none:
+  rts
+.endproc
+.proc cue_voice
+  ldy opt_voice      ; soft: the quieter copies follow the loud ones
+  beq :+
+  clc
+  adc #VOICE_COUNT
+: tay
+  lda voice_bank-1,y
+  sta $5117
+  lda #VOICE_AT
+  sta $4012
+  lda voice_len-1,y
+  sta $4013
+  lda voice_rate-1,y ; no loop, no IRQ
+  sta $4010
+  lda #0
+  sta $4011
+  rts
+.endproc
+.proc voice_over     ; give the music its channels back
+  lda #$0F
+  sta $4015
+  lda #$08
+  sta $400F          ; the noise needs its length counter again
+  lda #$FF           ; make the music write its notes again
+  sta m_hi1
+  sta m_hi2
+  sta m_hi3
+  rts
+.endproc
+.popseg
+
+; The music's volume setting. A = a value for $4000, $4004 or $400C: -> the same, quieter.
+; Keeps X and Y.
+.pushseg
+.segment "CODE2"
+.proc quieter
+  sta q_val
+  lda opt_volume
+  beq same           ; high: as written
+  cmp #3
+  beq mute
+  lda q_val
+  and #$10           ; a hardware envelope has no level to turn down
+  beq same
+  sty q_y
+  lda q_val
+  and #$0F
+  ldy opt_volume
+  cpy #2
+  bne :+
+  ora #$10           ; low: the second half of the table
+: tay
+  lda q_val
+  and #$F0
+  ora q_table,y
+  ldy q_y
+  rts
+same:
+  lda q_val
+  rts
+mute:
+  lda #$30
+  rts
+q_table:             ; two thirds, then one third
+  .byte 0,1,1,2,3,3,4,5,5,6,7,7,8,9,9,10
+  .byte 0,1,1,1,1,2,2,2,3,3,3,4,4,4,5,5
+.endproc
+.proc triangle       ; it has no volume: only off
+  sta q_val
+  lda opt_volume
+  cmp #3
+  beq :+
+  lda q_val
+  rts
+: lda #$80
+  rts
+.endproc
+.popseg
 
 ; once per frame
 .proc sfx_update
