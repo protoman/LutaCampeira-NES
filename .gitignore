@@ -6,6 +6,7 @@ __pycache__/
 *.zip
 *.wav
 !art/sfx/*.wav
+!art/sfx/names/*.wav
 *.mp3
 *.flac
 *.crdownload

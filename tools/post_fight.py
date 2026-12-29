@@ -129,7 +129,13 @@ for t in range(len(pix)):
     ex.append(int(owner[t]) << 6 | FIRST_BANK + (t >> 8))
 
 size, count = COLS * ROWS, len(cards)
-assert len(chr_data) <= CHR_BYTES
+assert len(chr_data) <= 30 * 4096
+# bank 30: the continue screen's big digits are made of these, a bit for each quarter lit
+digits = bytearray()
+for i in range(16):
+    rows = bytes([0, 0xF0, 0x0F, 0xFF][i >> (2 * (r // 4)) & 3] for r in range(8))
+    digits += rows + rows
+chr_data = chr_data.ljust(30 * 4096, b"\0") + digits
 Path("build/post_chr.bin").write_bytes(bytes(chr_data).ljust(CHR_BYTES, b"\0"))
 Path("build/post_ex.bin").write_bytes(ex)
 colours = [c for p in pals for c in [0x0F] + [codes[i] for i in p]]
@@ -137,6 +143,14 @@ Path("build/post.inc").write_text("post_pal: .byte " + ",".join(map(str, colours
     + "post_lo: .byte " + ",".join(f"<(post_ex+{n * size})" for n in range(count)) + "\n"
     + "post_hi: .byte " + ",".join(f">(post_ex+{n * size})" for n in range(count)) + "\n"
     + "post_tile: .byte " + ",".join(str(n * size & 255) for n in range(count)) + "\n")
+def grey(code):
+    r, g, b = NES[code]
+    light = .3 * r + .6 * g + .1 * b
+    return 0x00 if light < 100 else 0x10 if light < 190 else 0x30
+
+# what the cards' colours turn into when the count runs out
+Path("build/post_grey.inc").write_text("post_grey: .byte "
+    + ",".join(str(0x0F if c == 0x0F else grey(c)) for c in colours) + "\n")
 preview = Image.new("RGB", (count * 120, 192), (64, 64, 64))
 for n in range(count):
     card = out[n * size:(n + 1) * size].reshape(ROWS, COLS, 8, 8, 3).swapaxes(1, 2).reshape(ROWS * 8, COLS * 8, 3)

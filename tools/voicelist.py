@@ -13,10 +13,27 @@ SPECIALS = {
     ("spy", "fan"): "silk-fan",
     ("spy", "leap"): "grapnel-leap",
     ("spy", "flurry"): "needle-flurry",
+    ("capoeira", "shot"): "axe-trovao",
+    ("capoeira", "rise"): "giro-macaco",
+    ("capoeira", "dash"): "gingada",
+    ("indigena", "shot"): "flecha-espiritual",
+    ("indigena", "rise"): "salto-da-onca",
+    ("indigena", "dash"): "disparo-tribal",
+    ("fighter", "shot"): "arremesso-de-latinha",
+    ("fighter", "rise"): "bone-pra-cima",
+    ("fighter", "dash"): "ataque-do-beco",
+    ("puton", "ram"): "soviet-ram",
+    ("puton", "stomp"): "imperial-stomp",
+    ("puton", "flip"): "annexation-kick",
 }
 # how a round ended, in the order of their messages (MSG_KO, MSG_TIME, MSG_DRAW)
 CALLS = ["ko", "time-up", "draw"]
-CLIPS = ROUNDS + list(SPECIALS.values()) + CALLS
+# the fighters' names, in the order of the characters (cut from art/sfx/character_names.wav)
+NAMES = ["names/" + n for n in ("taekwon", "rodrigo", "hina", "xango", "potira", "buddy", "huang",
+                                "mane", "sleepy-d", "mosca", "puton")]
+# the ends of a match
+JINGLES = ["continue", "you-loose", "you-win", "game-over"]
+CLIPS = ROUNDS + list(SPECIALS.values()) + CALLS + NAMES + JINGLES
 
 
 def voice_of(fighter, move):

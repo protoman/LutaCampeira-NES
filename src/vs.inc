@@ -2,6 +2,8 @@
 
 VS_TIME = 180        ; frames before it leaves by itself
 VS_SKIP = 20         ; and before A or Start may skip it
+VS_NAME1 = 2         ; when each fighter's name is said
+VS_NAME2 = 92
 WIDE_VS = 14         ; a portrait's width in tiles
 
 .segment "CODE2"
@@ -17,9 +19,11 @@ WIDE_VS = 14         ; a portrait's width in tiles
   ldy cursor         ; the two characters, while their table is mapped
   lda card_char,y
   sta tmp+5
+  sta vs_who
   ldy cursor+1
   lda card_char,y
   sta tmp+6
+  sta vs_who+1
   lda #2             ; ExRAM as plain RAM while filling it
   sta $5104
   lda #BANK_LOGO     ; the screen's data and builder share the logo's bank
@@ -42,7 +46,19 @@ WIDE_VS = 14         ; a portrait's width in tiles
   jsr read_pads
   inc post_t
   lda post_t
-  cmp #VS_TIME
+  cmp #VS_NAME1      ; the narrator: one name, then the other
+  bne :+
+  lda vs_who
+  jmp announce
+: cmp #VS_NAME2
+  bne :+
+  lda vs_who+1
+announce:
+  clc
+  adc #VOICE_NAMES
+  jsr shout
+  lda post_t
+: cmp #VS_TIME
   bcs go
   cmp #VS_SKIP
   bcc stay

@@ -101,7 +101,7 @@ done:
 
 .proc call_voice     ; A = voice: the round calls, with the music silent. Keeps X.
   ldy opt_voice
-  cpy #2             ; voices off: the music goes on
+  cpy #1             ; voices off: the music goes on
   beq none
   pha
   lda #0
@@ -115,7 +115,7 @@ none:
 .endproc
 .proc shout          ; A = voice: a special's name, over the music. Keeps X.
   ldy opt_voice
-  cpy #2
+  cpy #1
   beq none
   pha
   lda #$0F           ; DMC off, the rest untouched
@@ -128,11 +128,7 @@ none:
   rts
 .endproc
 .proc cue_voice
-  ldy opt_voice      ; soft: the quieter copies follow the loud ones
-  beq :+
-  clc
-  adc #VOICE_COUNT
-: tay
+  tay
   lda voice_bank-1,y
   sta $5117
   lda #VOICE_AT

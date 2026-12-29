@@ -853,7 +853,7 @@ nothing:
   rts
 .endproc
 
-opt_count: .byte 3, 3, 4, 3   ; choices of the four settings
+opt_count: .byte 3, 3, 4, 2   ; choices of the four settings
 opt_word:  .byte 0, 0, 3, 7   ; where each one's words start
 
 ; the selection screen's third row, blanked while the bosses are locked. The screen is off,

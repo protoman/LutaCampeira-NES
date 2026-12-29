@@ -41,12 +41,12 @@ art/poses/800.png: art/sprites/fighter.png tools/cut_fighter.py
 	python3 tools/cut_fighter.py fighter
 build/end.inc: data/endings.json tools/endings.py tools/boldfont.py $(shell sed -n 's/.*"art": "\(.*\)".*/\1/p' data/endings.json)
 	python3 tools/endings.py
-build/post.inc build/post_chr.bin build/post_ex.bin &: art/post_fight.png art/sprites/win_loose_poses.png art/wine_loose_trucker_spy.png tools/post_fight.py art/bosses_win_loose_cards.png
+build/post.inc build/post_grey.inc build/post_chr.bin build/post_ex.bin &: art/post_fight.png art/sprites/win_loose_poses.png art/wine_loose_trucker_spy.png tools/post_fight.py art/bosses_win_loose_cards.png
 	python3 tools/post_fight.py
-$(ROM): build/post.inc build/post_chr.bin build/post_ex.bin build/end.inc
-build/over.inc build/over_chr.bin &: art/player_select.png art/portraits/gaucho.png art/backgrounds/villains.png tools/gameover.py tools/boldfont.py tools/hudfont.py
+$(ROM): build/post.inc build/post_grey.inc build/post_chr.bin build/post_ex.bin build/end.inc
+build/over.inc: art/player_select.png art/portraits/gaucho.png art/backgrounds/villains.png tools/gameover.py tools/boldfont.py tools/hudfont.py
 	python3 tools/gameover.py
-$(ROM): build/over.inc build/over_chr.bin
+$(ROM): build/over.inc
 
 build/vs.inc build/vs_chr.bin &: art/player_select.png art/portraits/gaucho.png art/backgrounds/villains.png tools/vs.py tools/gameover.py tools/boldfont.py tools/hudfont.py build/hud.inc build/data.inc
 	python3 tools/vs.py

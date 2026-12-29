@@ -515,54 +515,39 @@ at_palette:          ; point at this fighter's body colours; returns A = its cha
 
 OVER_GREY_TIME = 120
 
-; Player 1 lost: their portrait facing left, a count from 9, and Start to play on.
+; Player 1 lost: their losing card's picture, a count from 9, and Start to play on.
 .pushseg
 .segment "CODE2"
 .proc load_continue
-  jsr screen_off
+  lda #0
+  sta cont_won
+  lda #9
+  sta cont_n
+  lda #60
+  sta sec_t
+  lda #OVER_GREY_TIME
+  sta post_t
   jsr music_stop
-  lda #0
+  jsr over_digit
+  lda #6
+  sta mode
+  ; falls into draw_continue
+.endproc
+.proc draw_continue  ; the whole screen; after Start, the winning picture alone
+  jsr screen_off
+  lda #CARD_CHR
   sta $5130
-  lda #$3F
-  sta $2006
-  lda #0
-  sta $2006
   lda #BANK_LOAD
   sta $5115
-  lda f_char         ; 9 colours a fighter
-  asl a
-  asl a
-  asl a
-  clc
-  adc f_char
-  tay
+  lda #$3F
+  sta $2006
   ldx #0
-: cpx #9             ; palettes 0-2 the portrait, then white
-  bcs white
-  txa                ; a new palette every three colours
-  beq head
-  cmp #3
-  beq head
-  cmp #6
-  bne colour
-head:
-  lda #$0F
+  stx $2006
+: lda post_pal,x
   sta $2007
-colour:
-  lda over_pal,y
-  sta $2007
-  lda over_grey,y
-  sta over_dim,x
-  iny
   inx
+  cpx #16
   bne :-
-white:
-  lda #$0F
-  sta $2007
-  lda #$30
-  sta $2007
-  sta $2007
-  sta $2007
   ldx #0             ; no sprites
   lda #$FF
 : sta OAM,x
@@ -575,12 +560,12 @@ white:
   lda #2             ; ExRAM as plain RAM while filling it
   sta $5104
   ldx #0
-: lda #0             ; tile 0 of the lettering is blank
+: lda #0             ; blank: the space in the lettering's bank (31)
   sta $2007
   sta $2007
   sta $2007
   sta $2007
-  lda #HUD_BANK|$C0
+  lda #31
   sta $5C00,x
   sta $5D00,x
   sta $5E00,x
@@ -588,18 +573,23 @@ white:
   inx
   bne :-
 
-  ldy f_char         ; the portrait: columns 16-29, rows 9-17
-  lda over_lo,y
+  lda f_char         ; the card: the winning one after Start, else the losing one
+  asl a
+  ldx cont_won
+  bne :+
+  ora #1
+: tay
+  lda post_lo,y
   sta ptr
-  lda over_hi,y
+  lda post_hi,y
   sta ptr+1
-  lda #$21
+  lda post_tile,y
+  sta tmp+2          ; next tile number: they run on from the card's first
+  lda #$20           ; row 5, column 16
   sta tmp+1
-  lda #$30
+  lda #$B0
   sta tmp
-  lda #16            ; its bank's first tiles make the digits
-  sta tmp+2
-  ldx #9
+  ldx #16            ; only the picture: the top 16 of its 24 rows
 row:
   lda tmp+1
   sta $2006
@@ -635,10 +625,10 @@ row:
 : dex
   bne row
 
-  lda f_char         ; the digits' place: columns 6-9, rows 12-15, white
-  clc
-  adc #OVER_BANK|$C0
-  ldx #3
+  lda cont_won
+  bne shown
+  ldx #3             ; the digits' place: columns 6-9, rows 12-15, white
+  lda #$C0|30
 : sta $5D86,x
   sta $5DA6,x
   sta $5DC6,x
@@ -652,19 +642,14 @@ row:
   ldx #0
 : lda over_text,x
   sta $2007
+  lda #$C0|31
+  sta $5EE4,x
   inx
   cpx #OVER_TEXT
   bne :-
-
-  lda #9
-  sta cont_n
-  lda #60
-  sta sec_t
-  lda #OVER_GREY_TIME
-  sta post_t
-  jsr over_digit
-  lda #6
-  sta mode
+shown:
+  lda #BANK_PLAY
+  sta $5115
   lda #1
   sta $5104
   jsr continue_blank ; the screen is still off
@@ -700,6 +685,8 @@ row:
 .pushseg
 .segment "CODE2"
 .proc continue_blank ; in the blank: the count, and the greys once it has run out
+  lda cont_won
+  bne still
   ldx #0
   lda #$86
 digits:
@@ -722,55 +709,71 @@ digits:
   bne digits
   lda cont_n
   bne done
-  ldx #0
-  ldy #$01
-grey:
   lda #$3F
   sta $2006
-  sty $2006
-: lda over_dim,x
+  ldx #0
+  stx $2006
+: lda post_grey,x
   sta $2007
   inx
-  iny
-  tya
-  and #3
+  cpx #16
   bne :-
-  iny                ; past the backdrop's place
-  cpx #9
-  bne grey
 done:
   lda #$20
   sta $2006
   lda #0
   sta $2006
+still:
   rts
 .endproc
+.include "build/post_grey.inc"
 .popseg
 
 .segment "RODATA"
 .proc continue_tick
   inc ticks
   jsr read_pads
+  lda cont_won
+  bne cheering
   lda cont_n
   bne counting
-  dec post_t         ; run out: grey for two seconds, then the scores and the title
+  dec post_t         ; run out: grey for two seconds, "game over" for two more
   bne done
-  jmp game_over_done
+  lda sec_t
+  bne :+
+  inc sec_t
+  lda #OVER_GREY_TIME
+  sta post_t
+  lda #VOICE_OVER
+  jmp shout
+: jmp game_over_done
+cheering:
+  dec post_t         ; two seconds of the winning face, then pick again
+  bne done
+  lda #1             ; the run goes on: score and beaten fighters are kept
+  sta keep_run
+  jmp load_select
 counting:
   lda prev
   eor #$FF
   and pad
   and #BTN_START
   beq :+
-  lda #1             ; the run goes on: score and beaten fighters are kept
-  sta keep_run
-  jmp load_select
+  inc cont_won
+  jsr draw_continue
+  lda #VOICE_CONTINUE
+  jmp shout
 : dec sec_t
   bne done
   lda #60
   sta sec_t
   dec cont_n
-  jmp over_digit
+  bne :+
+  lda #VOICE_LOSE
+  jsr shout
+  lda #0             ; "game over" is still to be said
+  sta sec_t
+: jmp over_digit
 done:
   rts
 .endproc

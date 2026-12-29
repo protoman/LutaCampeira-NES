@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-"""The game over screen: every fighter's portrait at 112x72, facing left, one 4 KB tile bank
-each, plus their colours, the greys they turn into and the countdown's big digits.
-Uses the selection screen's art."""
+"""The continue screen's countdown digits and words (its pictures are the result cards).
+Also the portraits and colour helpers that tools/vs.py imports."""
 import itertools
 from pathlib import Path
 
@@ -12,7 +11,6 @@ from boldfont import BOLD
 
 exec(Path("tools/hudfont.py").read_text().split("chr_data = bytearray()")[0].replace("from boldfont import BOLD", ""))
 
-FIRST_BANK = 53                     # 4 KB tile banks 53..63, one a fighter
 WIDE, HIGH = 14, 9                  # the portrait, in tiles
 NES = {0x01:(36,24,140),0x02:(0,0,168),0x11:(0,112,236),0x12:(32,56,236),0x21:(60,188,252),
        0x05:(168,0,16),0x16:(216,40,0),0x26:(252,116,96),0x07:(124,8,0),0x17:(200,76,12),
@@ -121,21 +119,7 @@ def table(label, values):
 
 
 if __name__ == "__main__":
-    done = [convert(f, m) for f, m in zip(FACES, MIRROR)]
-    Path("build/over_chr.bin").write_bytes(b"".join(d[0] for d in done))
-    n = len(done)
-    out = f"OVER_BANK = {FIRST_BANK}\n"
-    out += table("over_ex", (int(o) << 6 | FIRST_BANK + c for c, d in enumerate(done) for o in d[1]))
-    out += table("over_pal", (v for d in done for v in d[2]))
-    out += table("over_grey", (grey(v) for d in done for v in d[2]))
-    out += table("over_digits", (v for i in range(10) for v in digit(i)))
+    out = table("over_digits", (v for i in range(10) for v in digit(i)))
     text = "PRESS START TO CONTINUE"
     out += table("over_text", (CHARS.index(c) for c in text)) + f"OVER_TEXT = {len(text)}\n"
-    out += "over_lo: .lobytes " + ",".join(f"over_ex+{c * WIDE * HIGH}" for c in range(n)) + "\n"
-    out += "over_hi: .hibytes " + ",".join(f"over_ex+{c * WIDE * HIGH}" for c in range(n)) + "\n"
     Path("build/over.inc").write_text(out)
-
-    sheet = Image.new("RGB", (6 * 232, 2 * 152), (60, 0, 60))
-    for i, d in enumerate(done):
-        sheet.paste(d[3].resize((224, 144), Image.NEAREST), (i % 6 * 232, i // 6 * 152))
-    sheet.save("art/gameover_preview.png")

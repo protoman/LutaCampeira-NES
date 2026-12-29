@@ -35,7 +35,7 @@ the power is off.
 
 Up and down on the title screen choose between Game Start (one player), Versus
 (two controllers: each picks a fighter, and Select goes back) and Options:
-difficulty, round time (30, 60 or 99 seconds), music volume, voices (loud, soft or
+difficulty, round time (30, 60 or 99 seconds), music volume, voices (on or
 off), music and sound tests, and the best scores. A one-player run scores
 damage dealt, plus bonuses for winning a round with health and time to spare; a
 score that makes the table gets a name of up to four characters. Left alone, the

@@ -74,8 +74,8 @@ for name in ("bio", "taunt"):
     out.append(f"{name}_hi: .hibytes " + ",".join(f"{name}{i}" for i in range(11)))
 
 data("txt_score", t("SCORE "))
-# the words of difficulty (0-2), music volume (3-6) and voices (7-9), six letters each
-data("txt_words", [c for w in ("EASY", "NORMAL", "HARD", "HIGH", "MEDIUM", "LOW", "OFF", "LOUD", "SOFT", "OFF")
+# the words of difficulty (0-2), music volume (3-6) and voices (7-8), six letters each
+data("txt_words", [c for w in ("EASY", "NORMAL", "HARD", "HIGH", "MEDIUM", "LOW", "OFF", "ON", "OFF")
                    for c in t(w.ljust(6))])
 data("time_tens", [3, 6, 9])
 data("time_units", [0, 0, 9])

@@ -11,7 +11,7 @@ cheat_at:   .res 1         ; keys of the title screen's code entered so far
 opt_level = save_data+4    ; 0 easy, 1 normal, 2 hard
 opt_time = save_data+5     ; 0 30 s, 1 60 s, 2 99 s
 opt_volume = save_data+6   ; music: 0 high, 1 medium, 2 low, 3 off
-opt_voice = save_data+7    ; 0 loud, 1 soft, 2 off
+opt_voice = save_data+7    ; 0 on, 1 off
 save_table = save_data+8   ; 5 lines of 4 letters and 6 digits
 
 .segment "RODATA"
@@ -34,12 +34,20 @@ save_table = save_data+8   ; 5 lines of 4 letters and 6 digits
   lda save_data+1
   cmp #'C'
   bne fresh
-  lda save_data+2
-  cmp #2
-  bne fresh
   jsr save_sum
   cmp save_data+SAVE_LEN-1
   bne fresh
+  lda save_data+2
+  cmp #3
+  beq kept
+  cmp #2             ; a save from when voices were loud, soft or off
+  bne fresh
+  lda opt_voice
+  lsr a              ; 2 (off) -> 1; loud and soft -> on
+  sta opt_voice
+  lda #3
+  sta save_data+2
+kept:
   rts
 fresh:
   lda #0
@@ -51,7 +59,7 @@ fresh:
   sta save_data
   lda #'C'
   sta save_data+1
-  lda #2
+  lda #3
   sta save_data+2
   lda #1
   sta opt_level

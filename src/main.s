@@ -48,14 +48,13 @@ BTN_B = $40
   .incbin "build/title_chr.bin"
   .incbin "build/logo_chr.bin"       ; 4 KB bank 51
   .incbin "build/hud_chr.bin"        ; 4 KB bank 52
-  .incbin "build/over_chr.bin"       ; banks 53..63: the game over portraits
 .segment "LOGO"
 logo_data:  .incbin "build/logo_data.bin"   ; 1 KB of names, 1 KB of attributes
 .segment "SPRCHR"
   .incbin "build/sprites.bin", 0, 52*4096
 .incbin "build/vs_chr.bin"      ; the VS screen, banks 52..63 of this half
 .segment "CARDCHR"
-  .incbin "build/post_chr.bin", 0, 31*4096
+  .incbin "build/post_chr.bin", 0, 31*4096   ; the cards, and in bank 30 big digits
   .incbin "build/hud_chr.bin"      ; the lettering again, within reach of that screen
   .incbin "build/end_chr.bin"       ; 128 KB into CHR2
 .segment "ENDS0"
@@ -216,7 +215,8 @@ secs:       .res 2       ; tens and units left
 sec_t:      .res 1
 rwin:       .res 1       ; who took the round: 0, 1, or 2 for nobody
 cont_n:     .res 1
-over_dim:   .res 9       ; the game over portrait's greys
+cont_won:   .res 1       ; continue screen: Start was pressed
+vs_who:     .res 2       ; VS screen: the two characters
 heat:       .res 2       ; damage taken in quick succession
 heat_t:     .res 2
 dizzy:      .res 2       ; frames of dizziness left
@@ -2324,7 +2324,12 @@ each:
   bne :-
   lda #2
   sta mode
-  jmp screen_on
+  lda versus         ; "you win" only means something against the computer
+  ora winner
+  bne :+
+  lda #VOICE_WIN
+  jsr shout
+: jmp screen_on
 .endproc
 
 ; wait a moment, then player 1 moves on
@@ -2408,10 +2413,12 @@ put:
   stx $4010
   lda #$40
   sta $4017
-  lda #1
-  sta $5100          ; PRG: two 16 KB banks
+  lda #2
+  sta $5100          ; PRG: 16 KB at $8000, then two of 8 KB
   lda #BANK_PLAY
   sta $5115
+  lda #$FE           ; the code at $C000 stays; $5117 is swapped for voices
+  sta $5116
   lda #$FF
   sta $5117
   lda #2
