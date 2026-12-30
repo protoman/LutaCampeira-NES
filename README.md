@@ -28,7 +28,7 @@ opponent; two people play each other in Versus.
 
 Choose with A for a fighter's usual colours, or B for the alternative ones. Two
 identical fighters never meet. A blocked special still takes a little health
-(never the last point). A one-player run has two bonus stages. After the third win:
+(never the last point). A one-player run has three bonus stages. After the third win:
 thirty seconds to wreck an old Beetle on a parking lot, which you can climb on. After
 the sixth: five seconds of mashing A and B to fill the power bar, then one punch into a
 stack of roof tiles. After the ninth: twenty seconds with a sandbag in a boxing gym,
@@ -43,7 +43,8 @@ either pad browses the arenas with Left and Right, A takes one and B goes back),
 (pick a bonus stage, then who plays it) and Return; B goes back too. Options has the
 difficulty, round time (30, 60 or 99 seconds), music volume, voices (on or
 off), music and sound tests, and the best scores. A one-player run scores
-damage dealt, plus bonuses for winning a round with health and time to spare; a
+damage dealt, plus bonuses for winning a round with health and time to spare, and
+for the bonus stages; a
 score that makes the table gets a name of up to four characters. Left alone, the
 title screen shows two fighters' stories and then lets them fight. The stories
 and the winners' taunts are in `tools/menu.py`.

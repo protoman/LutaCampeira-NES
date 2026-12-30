@@ -195,7 +195,20 @@ blow:
   bcc :+
   inx
 : stx car_state
-  lda tiles_lo,x
+  lda health+1       ; scored as a fight is: 10 points a point of power,
+  jsr add_tens       ; (keeps X)
+  cpx #3
+  bne :+
+  lda #100           ; 1000 for breaking them all
+  jsr add_tens
+  lda secs+1         ; and 100 for each second left over
+  asl a
+  asl a
+  clc
+  adc secs+1
+  asl a
+  jsr add_tens
+: lda tiles_lo,x
   sta ptr
   lda tiles_hi,x
   sta ptr+1
