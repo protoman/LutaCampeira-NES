@@ -7,9 +7,11 @@ The file name is the one to use in `art/sfx/`.
 
 | Voice | Fighter | Special | Input | What it does | File |
 |--- |----------|-------------------------|---------|-----------------------------|---|
-| —  | Taekwon  | Ki Wave                 | ↓↘→ + A | projectile                  | `ki-wave.wav` |
-| —  | Taekwon  | Rising Tiger            | →↓↘ + A | rising attack               | `rising-tiger.wav` |
-| —  | Taekwon  | Seoul Cyclone           | ↓↙← + B | spinning advance            | `seoul-cyclone.wav` |
+A Korean Tae Kon Do black-belt character in a fighting game. 
+He screams his special attacks names with strong asian accent.
+| V  | Taekwon  | Ki Wave                 | ↓↘→ + A | projectile                  | `ki-wave.wav` |
+| V  | Taekwon  | Rising Tiger            | →↓↘ + A | rising attack               | `rising-tiger.wav` |
+| V  | Taekwon  | Seoul Cyclone           | ↓↙← + B | spinning advance            | `seoul-cyclone.wav` |
 
 | V  | Rodrigo  | Arremesso de Boleadeira | > + A   | thrown bolas                | `boleadeira-toss.wav` |
 | V  | Rodrigo  | Chuva de Esporas        | ^ + B   | rising spur attack          | `spur-storm.wav` |
@@ -28,9 +30,10 @@ A native indigenous brazilian from an Amazon tribe. She speaks very loudly and f
 | V  | Potira   | Salto da Onça           | →↓↘ + A | rising attack               | `salto-da-onca.wav` |
 | V  | Potira   | Disparo Tribal          | ↓↙← + B | advancing attack            | `disparo-tribal.wav` |
 
-| —  | Buddy    | Flat Tyre Roll          | > + A   | charges behind a truck tyre | `flat-tyre-roll.wav` |
-| —  | Buddy    | Jack-Up                 | ^ + B   | car jack uppercut           | `jack-up.wav` |
-| —  | Buddy    | Air Horn Blast          | tap A   | close sound blast           | `air-horn-blast.wav` |
+A truck driver character in a fighting game from USA. Has a deep voice full of anger on it.
+| V  | Buddy    | Flat Tyre Roll          | > + A   | charges behind a truck tyre | `flat-tyre-roll.wav` |
+| V  | Buddy    | Jack-Up                 | ^ + B   | car jack uppercut           | `jack-up.wav` |
+| V  | Buddy    | Air Horn Blast          | tap A   | close sound blast           | `air-horn-blast.wav` |
 
 A chinese honeypot sexy spy with strong accent. She speaks her special moves in a seductive way.
 | V  | Huang    | Silk Fan                | > + A   | thrown fan                  | `silk-fan.wav` |
@@ -38,17 +41,17 @@ A chinese honeypot sexy spy with strong accent. She speaks her special moves in 
 | V  | Huang    | Needle Flurry           | tap A   | rapid palm strikes          | `needle-flurry.wav` |
 
 A brazilian biker from São Paulo in a fighting game. He speaks like a street hustler.
-| V  | Mané     | Arremeso de Latinha     | ↓↘→ + A | thrown can                  | `arremesso-de-latinha.wav` |
+| V  | Mané     | Arremesso de Latinha     | ↓↘→ + A | thrown can                  | `arremesso-de-latinha.wav` |
 | V  | Mané     | Boné para Cima!         | →↓↘ + A | rising uppercut             | `bone-pra-cima.wav` |
 | V  | Mané     | Ataque do beco          | ↓↙← + B | advancing attack            | `ataque-do-beco.wav` |
 
-| —  | Sleepy-D | Executive Order         | > + A   | dash punch                  | `executive-order.wav` |
-| —  | Sleepy-D | Capitol Headbutt        | ^ + B   | rising headbutt             | `capitol-headbutt.wav` |
-| —  | Sleepy-D | Re-Election Spin        | > + B   | turning punch               | `re-election-spin.wav` |
+| V  | Sleepy-D | Executive Order         | > + A   | dash punch                  | `executive-order.wav` |
+| V  | Sleepy-D | Capitol Headbutt        | ^ + B   | rising headbutt             | `capitol-headbutt.wav` |
+| V  | Sleepy-D | Re-Election Spin        | > + B   | turning punch               | `re-election-spin.wav` |
 
-| —  | Mosca    | Rolling Stock           | > + A   | rolls up and lunges         | `rolling-stock.wav` |
-| —  | Mosca    | Market Crash            | ^ + B   | diving stab                 | `market-crash.wav` |
-| —  | Mosca    | Hostile Takeover        | > + B   | backflip kick               | `hostile-takeover.wav` |
+| V  | Mosca    | Rolling Stock           | > + A   | rolls up and lunges         | `rolling-stock.wav` |
+| V  | Mosca    | Market Crash            | ^ + B   | diving stab                 | `market-crash.wav` |
+| V  | Mosca    | Hostile Takeover        | > + B   | backflip kick               | `hostile-takeover.wav` |
 
 The evil final boss in a fighting game. He has a strong russian accent and scream his special abilities names as if he lost control of himself.
 | V  | Puton    | Soviet Ram              | > + A   | flying ram with purple glow | `soviet-ram.wav` | 
