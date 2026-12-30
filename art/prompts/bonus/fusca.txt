@@ -1,0 +1,45 @@
+Draw game art for the NES (1985 console). It must look like real NES art, because
+it will be cut up and converted to the console's limits.
+
+WHAT TO DRAW
+An old light blue Volkswagen Beetle (a Brazilian "fusca"), seen exactly from the
+side, facing left. Rounded roof, round fenders, running board, round headlight,
+chrome bumpers and hubcaps. No logo and no readable licence plate. Fighters will
+punch and kick it apart.
+
+THE FRAMES
+1. Intact and clean.
+2. Dented: one dent in the door and one in the front fender, one window cracked.
+3. Badly damaged: windows broken, bumper hanging, hood bent up, more dents.
+4. Wrecked: door gone, roof crushed, fenders torn, flat tyres, smoke from the
+   engine at the back.
+Below the four cars, one row of loose pieces that fly off: a door, a bumper, a
+hubcap, a wheel and three shards of glass. Each piece is at most 24x24.
+
+SIZE AND LAYOUT
+- One image of 1024x1536 pixels (portrait).
+- Each car is 144 wide and 56 high in game pixels (864x336 in the image).
+- The four cars are stacked in one column, with magenta gaps between them; the
+  row of loose pieces is at the bottom.
+- The background of the whole image is flat magenta #FF00FF. It will be cut away,
+  so never use magenta inside the objects.
+- The same object has the same size, position and viewing angle in every frame.
+- NO text, letters, numbers, arrows, frames, shadows on the floor or labels.
+
+PIXELS
+- The sizes above are in game pixels. Draw them enlarged: every game pixel is a
+  sharp 6x6 block of image pixels, aligned to that grid.
+- No anti-aliasing, gradients, blur, glow, soft shadows or transparency.
+
+COLOUR LIMITS (the most important part)
+- Imagine each frame cut into squares of 8x8 game pixels.
+- Each square may contain BLACK plus at most 3 other colours, and those 3 must
+  all come from ONE of these groups:
+  Group A: navy #241C8E, light blue #3CBEFF, white #FCFCFC
+  Group B: dark grey #747474, light grey #BCBCBC, white #FCFCFC
+- Use only these colours and black #000000.
+- Change from one group to another along black outlines, never inside a detail.
+
+STYLE
+- Thick black outlines, large flat areas, few small details, readable at a glance.
+- The paint uses group A; chrome, tyres and broken metal use group B.

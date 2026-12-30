@@ -54,9 +54,8 @@ a[a.max(axis=2) < 80] = NAVY
 screen = Image.fromarray(a)
 W, P, B = NES[0x30], NES[0x31], NES[0x21]
 text(screen, 137, "GUERREIROS DO MUNDO", [W, W, W, P, P, B, B], bold=True)
-big(screen, 152, "GAME START", 88)        # the menu: the game puts an arrow in column 9
-big(screen, 168, "VERSUS", 88)
-big(screen, 184, "OPTIONS", 88)
+big(screen, 152, "GAME MODE", 88)         # the menu: the game puts an arrow in column 9
+big(screen, 168, "OPTIONS", 88)
 big(screen, 208, "(C) 2026 UPPERLAND STUDIOS")
 
 def dist(px, c):

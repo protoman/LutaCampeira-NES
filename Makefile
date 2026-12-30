@@ -26,7 +26,7 @@ art/backgrounds/clean/president.png art/backgrounds/clean/billionaire.png art/ba
 	python3 tools/clean_stages.py
 STAGES = korea gaucho cosplayer capoeira indigena trucker spy fighter president billionaire puton
 STAGE_OUT = build/stages.inc $(foreach s,$(STAGES),build/stage_$s_chr.bin build/stage_$s_nt.bin build/stage_$s_ex.bin)
-$(STAGE_OUT) &: art/backgrounds/clean/president.png art/backgrounds/clean/billionaire.png art/backgrounds/clean/puton.png art/concept_korean_fighter.png art/gaucho.png $(wildcard art/backgrounds/*.webp) $(wildcard art/redraw/*.png art/redraw/*.json) tools/stage.py
+$(STAGE_OUT) &: art/backgrounds/clean/president.png art/backgrounds/clean/billionaire.png art/backgrounds/clean/puton.png art/concept_korean_fighter.png art/gaucho.png $(wildcard art/backgrounds/*.webp) $(wildcard art/redraw/*.png art/redraw/*.json) tools/stage.py tools/bonus.py art/prompts/bonus/fusca.png art/prompts/bonus/background.png
 	python3 tools/stage.py
 build/select.inc build/select_grey.inc build/select_chr.bin build/select_nt.bin build/select_ex.bin &: art/player_select.png art/portraits/gaucho.png art/backgrounds/villains.png tools/select.py
 	python3 tools/select.py
@@ -37,6 +37,9 @@ $(ROM): build/select.inc build/select_chr.bin build/select_nt.bin build/select_e
 build/music.inc: tools/midi_music.py tools/ftm_music.py tools/songs.py $(wildcard art/music/meu_boi_barroso.mid) $(wildcard art/music/other/*/*.regs.gz art/music/ending/*/*.regs.gz) art/music/Free_NES_Music_Pack/Famitracker\ Files/nes_02-doom.ftm art/music/Free_NES_Music_Pack/Famitracker\ Files/nes_07-jazz.ftm art/music/Free_NES_Music_Pack/Famitracker\ Files/nes_07-simple.ftm art/music/Free_NES_Music_Pack/Famitracker\ Files/nes_11-soft_then_loud.ftm art/music/Free_NES_Music_Pack/Famitracker\ Files/nes_19-upbeat.ftm art/music/Free_NES_Music_Pack/Famitracker\ Files/nes_23-chill.ftm
 	python3 tools/midi_music.py
 $(ROM): build/music.inc src/player.inc src/cpu.inc
+$(ROM): src/bonus.inc src/modes.inc
+$(ROM): build/bonus_chr.bin build/bonus_car.bin
+build/bonus_chr.bin build/bonus_car.bin: build/stages.inc ;
 art/poses/800.png: art/sprites/fighter.png tools/cut_fighter.py
 	python3 tools/cut_fighter.py fighter
 build/end.inc: data/endings.json tools/endings.py tools/boldfont.py $(shell sed -n 's/.*"art": "\(.*\)".*/\1/p' data/endings.json)
@@ -55,9 +58,9 @@ $(ROM): build/vs.inc build/vs_chr.bin src/vs.inc
 build/logo.inc build/logo_chr.bin build/logo_data.bin &: art/upperland_logo.png tools/logo.py
 	python3 tools/logo.py
 $(ROM): build/logo.inc build/logo_chr.bin build/logo_data.bin
-build/hud.inc build/hud_chr.bin &: tools/hudfont.py tools/boldfont.py
+build/hud.inc build/arena.inc build/hud_chr.bin &: tools/hudfont.py tools/boldfont.py
 	python3 tools/hudfont.py
-$(ROM): build/hud.inc build/hud_chr.bin src/fight.inc src/save.inc
+$(ROM): build/hud.inc build/arena.inc build/hud_chr.bin src/fight.inc src/save.inc src/arena.inc
 build/voice.inc: $(wildcard art/sfx/*.wav) tools/voice.py tools/voicelist.py
 	python3 tools/voice.py
 $(ROM): build/voice.inc tools/voice.py

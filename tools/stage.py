@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 from scipy.ndimage import grey_closing, label, uniform_filter
 from PIL import Image, ImageDraw, ImageEnhance
+import bonus
 
 NES = {0x0F:(0,0,0),0x02:(16,24,160),0x12:(48,104,248),0x30:(248,248,248),0x07:(96,40,0),
        0x1A:(0,152,0),0x2A:(88,200,40),0x06:(128,16,0),0x16:(200,48,8),0x17:(168,88,16),
@@ -561,9 +562,12 @@ for number, (name, draw) in enumerate(STAGES):
         print(f"{name}: using your repaint, {len(bad)} tiles differ from it (art/redraw/{name}_problems.png)")
     print(f"{name}: {len(wanted)} stage tiles" + (f", cut to {LIMIT}" if len(wanted) > LIMIT else ""))
 
+lines, p, bar, split, up, down = bonus.build(len(STAGES), SEEN, planes)      # the twelfth
+data += lines; pals.append(p); bars.append(bar); splits.append(split); above.append(up); below.append(down)
+
 Path("build/stage_colours.json").write_text(json.dumps({"colours": FCEUX, "stages": shared,
                                                        "hud_tiles": [list(t) for t in hud_tiles]}))
-n = range(len(STAGES))
+n = range(len(pals))
 Path("build/stages.inc").write_text(
     f"STAGE_COLS = {WIDTH // 8}\nCAM_MAX = {WIDTH - 256}\n" + "\n".join(data)
     + "\n.segment \"RODATA\"\n"

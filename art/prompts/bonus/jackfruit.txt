@@ -1,0 +1,41 @@
+Draw game art for the NES (1985 console). It must look like real NES art, because
+it will be cut up and converted to the console's limits.
+
+WHAT TO DRAW
+A jackfruit: a big oval green fruit with a bumpy skin and a short stem. They fall
+from a tree onto the fighter.
+
+THE FRAMES
+1. Whole, upright.
+2. Whole, tilted left.
+3. Whole, tilted right.
+4. Cracked open in the air, showing the yellow pods.
+5. Splattered flat on the ground.
+
+SIZE AND LAYOUT
+- One image of 1536x1024 pixels (landscape).
+- Each fruit is 24 wide and 32 high in game pixels; the splatter is 32 wide and
+  16 high. Frames side by side.
+- The background of the whole image is flat magenta #FF00FF. It will be cut away,
+  so never use magenta inside the objects.
+- The same object has the same size, position and viewing angle in every frame.
+- NO text, letters, numbers, arrows, frames, shadows on the floor or labels.
+
+PIXELS
+- The sizes above are in game pixels. Draw them enlarged: every game pixel is a
+  sharp 6x6 block of image pixels, aligned to that grid.
+- No anti-aliasing, gradients, blur, glow, soft shadows or transparency.
+
+COLOUR LIMITS (the most important part)
+- Imagine each frame cut into squares of 8x8 game pixels.
+- Each square may contain BLACK plus at most 3 other colours, and those 3 must
+  all come from ONE of these groups:
+  Group A: dark green #005100, green #009600, light green #82D310
+  Group B: brown #7D0800, gold #F3BE3C, pale yellow #FCE4A0
+- Use only these colours and black #000000.
+- Change from one group to another along black outlines, never inside a detail.
+
+STYLE
+- Thick black outlines, large flat areas, few small details, readable at a glance.
+- These are small moving objects: each frame uses only ONE group, except the
+  cracked and splattered ones, which use both.

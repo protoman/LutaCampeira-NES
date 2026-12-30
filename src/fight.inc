@@ -118,9 +118,7 @@ done:
   lda over_t
   ora intro_t
   bne running
-  lda prev
-  eor #$FF
-  and pad
+  jsr new_press
   and #BTN_START
   bne toggle
   lda versus
@@ -198,6 +196,7 @@ free:
 
 .proc clock
   lda intro_t
+  ora timeup         ; it stays at nought
   bne done
   dec sec_t
   bne done
@@ -242,6 +241,8 @@ by_time:
   jsr say
   lda #VOICE_TIME
   jsr shout
+  lda bonus          ; a car cannot win on points
+  bne nobody
   lda health
   cmp health+1
   beq nobody
@@ -537,41 +538,19 @@ OVER_GREY_TIME = 120
   jsr screen_off
   lda #CARD_CHR
   sta $5130
-  lda #BANK_LOAD
-  sta $5115
-  lda #$3F
-  sta $2006
-  ldx #0
-  stx $2006
+  jsr map_load
+  jsr ppu_pal
 : lda post_pal,x
   sta $2007
   inx
   cpx #16
   bne :-
-  ldx #0             ; no sprites
-  lda #$FF
-: sta OAM,x
-  inx
-  bne :-
-  lda #$20
-  sta $2006
-  lda #0
-  sta $2006
+  jsr oam_hide             ; no sprites
+  jsr ppu_top
   lda #2             ; ExRAM as plain RAM while filling it
   sta $5104
-  ldx #0
-: lda #0             ; blank: the space in the lettering's bank (31)
-  sta $2007
-  sta $2007
-  sta $2007
-  sta $2007
   lda #31
-  sta $5C00,x
-  sta $5D00,x
-  sta $5E00,x
-  sta $5F00,x
-  inx
-  bne :-
+  jsr blank_screen
 
   lda f_char         ; the card: the winning one after Start, else the losing one
   asl a
@@ -648,8 +627,7 @@ row:
   cpx #OVER_TEXT
   bne :-
 shown:
-  lda #BANK_PLAY
-  sta $5115
+  jsr map_play
   lda #1
   sta $5104
   jsr continue_blank ; the screen is still off
@@ -661,8 +639,7 @@ shown:
 .pushseg
 .segment "CODE2"
 .proc over_digit
-  lda #BANK_LOAD
-  sta $5115
+  jsr map_load
   lda cont_n
   asl a
   asl a
@@ -676,8 +653,7 @@ shown:
   inx
   cpx #16
   bne :-
-  lda #BANK_PLAY
-  sta $5115
+  jsr map_play
   rts
 .endproc
 .popseg
@@ -709,20 +685,14 @@ digits:
   bne digits
   lda cont_n
   bne done
-  lda #$3F
-  sta $2006
-  ldx #0
-  stx $2006
+  jsr ppu_pal
 : lda post_grey,x
   sta $2007
   inx
   cpx #16
   bne :-
 done:
-  lda #$20
-  sta $2006
-  lda #0
-  sta $2006
+  jsr ppu_top
 still:
   rts
 .endproc
@@ -754,9 +724,7 @@ cheering:
   sta keep_run
   jmp load_select
 counting:
-  lda prev
-  eor #$FF
-  and pad
+  jsr new_press
   and #BTN_START
   beq :+
   inc cont_won

@@ -1,0 +1,41 @@
+Draw game art for the NES (1985 console). It must look like real NES art, because
+it will be cut up and converted to the console's limits.
+
+WHAT TO DRAW
+A cartoon money bag with wings, and a metal briefcase. The bags fly across the
+screen and are knocked down before they reach the briefcase.
+
+THE FRAMES
+1. Bag, wings up.
+2. Bag, wings level.
+3. Bag, wings down.
+4. Bag bursting, banknotes and coins scattering.
+5. Briefcase, open and empty.
+6. Briefcase, closed.
+
+SIZE AND LAYOUT
+- One image of 1536x1024 pixels (landscape).
+- Each bag, wings included, is 32 wide and 24 high in game pixels; the briefcase
+  is 40 wide and 32 high. Frames side by side.
+- The background of the whole image is flat magenta #FF00FF. It will be cut away,
+  so never use magenta inside the objects.
+- The same object has the same size, position and viewing angle in every frame.
+- NO text, letters, numbers, arrows, frames, shadows on the floor or labels.
+
+PIXELS
+- The sizes above are in game pixels. Draw them enlarged: every game pixel is a
+  sharp 6x6 block of image pixels, aligned to that grid.
+- No anti-aliasing, gradients, blur, glow, soft shadows or transparency.
+
+COLOUR LIMITS (the most important part)
+- Imagine each frame cut into squares of 8x8 game pixels.
+- Each square may contain BLACK plus at most 3 other colours, and those 3 must
+  all come from ONE of these groups:
+  Group A: brown #7D0800, gold #F3BE3C, pale yellow #FCE4A0
+  Group B: dark grey #747474, light grey #BCBCBC, white #FCFCFC
+- Use only these colours and black #000000.
+- Change from one group to another along black outlines, never inside a detail.
+
+STYLE
+- Thick black outlines, large flat areas, few small details, readable at a glance.
+- The bag uses group A, the wings and the briefcase group B. No currency signs.

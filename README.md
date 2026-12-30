@@ -28,13 +28,16 @@ opponent; two people play each other in Versus.
 
 Choose with A for a fighter's usual colours, or B for the alternative ones. Two
 identical fighters never meet. A blocked special still takes a little health
-(never the last point). The three bosses are unlocked by beating every opponent,
+(never the last point). After the third and the sixth win of a one-player run comes a bonus stage: thirty
+seconds to wreck an old Beetle on a parking lot. The three bosses are unlocked by beating every opponent,
 or on the title screen with up, up, down, down, left, right, left, right, B, A.
 The unlock is saved in the cartridge's battery RAM; without it, it lasts until
 the power is off.
 
-Up and down on the title screen choose between Game Start (one player), Versus
-(two controllers: each picks a fighter, and Select goes back) and Options:
+The title screen offers Game Mode and Options. Game Mode holds Arcade (one player),
+Versus (two controllers: each picks a fighter, and Select goes back to the title; then
+either pad browses the arenas with Left and Right, A takes one and B goes back), Bonus
+(pick a bonus stage, then who plays it) and Return; B goes back too. Options has the
 difficulty, round time (30, 60 or 99 seconds), music volume, voices (on or
 off), music and sound tests, and the best scores. A one-player run scores
 damage dealt, plus bonuses for winning a round with health and time to spare; a

@@ -51,17 +51,18 @@ def screen(label, *lines):
         b += [row, (32 - len(s)) // 2 if col is None else col, pal] + t(s) + [255]
     data(label, b + [255])
 
-# the small screens: in the bank that is mapped while the game runs
-out.append('.pushseg\n.segment "RODATA"')
+# the long texts live in the loading bank: map it (BANK_LOAD) to read them
+out.append('.pushseg\n.segment "LOADDATA"')
+# the menu screens: mapped with BANK_LOAD while they are printed
 screen("scr_options", (5, None, 1, "OPTIONS"), (9, 6, 0, "DIFFICULTY"), (11, 6, 0, "ROUND TIME"),
        (13, 6, 0, "MUSIC VOLUME"), (15, 6, 0, "VOICES"), (17, 6, 0, "MUSIC TEST"), (19, 6, 0, "SOUND TEST"),
        (21, 6, 0, "SCORES"), (23, 6, 0, "BACK"), (26, None, 0, "A: PLAY OR CHOOSE  B: BACK"))
 screen("scr_scores", (5, None, 1, "BEST SCORES"), (24, None, 0, "PRESS A"))
 screen("scr_name", (5, None, 1, "NEW HIGH SCORE"), (10, 10, 0, "SCORE"), (13, None, 0, "ENTER YOUR NAME"),
        (21, None, 0, "UP DOWN: LETTER"), (23, None, 0, "A: NEXT  B: BACK"))
-out.append(".popseg")
-# the long texts live in the loading bank: map it (BANK_LOAD) to read them
-out.append('.pushseg\n.segment "LOADDATA"')
+screen("scr_modes", (5, None, 1, "GAME MODE"), (10, 12, 0, "ARCADE"), (12, 12, 0, "VERSUS"),
+       (14, 12, 0, "BONUS"), (16, 12, 0, "RETURN"))
+screen("scr_bonus", (5, None, 1, "BONUS"), (10, 12, 0, "FUSCA"), (12, 12, 0, "RETURN"))
 for i, lines in enumerate(BIOS):
     assert len(lines) <= 6 and max(map(len, lines)) <= 28, lines
     screen(f"bio{i}", *[(14 + 2 * k, None, 0, s) for k, s in enumerate(lines)])

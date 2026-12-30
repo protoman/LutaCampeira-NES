@@ -1,0 +1,36 @@
+Draw game art for the NES (1985 console). It must look like real NES art, because
+it will be cut up and converted to the console's limits.
+
+WHAT TO DRAW
+A wooden fence post with a leather strap tied near its top, from a ranch on the
+Brazilian pampas, seen from the front. A gaucho hits it with a thrown boleadeira.
+
+THE FRAMES
+Three heights of post: short, medium and tall. For each height: whole, and
+broken with splinters.
+
+SIZE AND LAYOUT
+- One image of 1536x1024 pixels (landscape).
+- Posts are 16 wide and 24, 40 and 56 high in game pixels.
+- Whole posts in the top row, the broken ones under them, feet aligned.
+- The background of the whole image is flat magenta #FF00FF. It will be cut away,
+  so never use magenta inside the objects.
+- The same object has the same size, position and viewing angle in every frame.
+- NO text, letters, numbers, arrows, frames, shadows on the floor or labels.
+
+PIXELS
+- The sizes above are in game pixels. Draw them enlarged: every game pixel is a
+  sharp 6x6 block of image pixels, aligned to that grid.
+- No anti-aliasing, gradients, blur, glow, soft shadows or transparency.
+
+COLOUR LIMITS (the most important part)
+- Imagine each frame cut into squares of 8x8 game pixels.
+- Each square may contain BLACK plus at most 3 other colours, and those 3 must
+  all come from ONE of these groups:
+  Group A: brown #7D0800, orange #C84C0C, light orange #FF9A38
+  Group B: dark grey #747474, light grey #BCBCBC, white #FCFCFC
+- Use only these colours and black #000000.
+- Change from one group to another along black outlines, never inside a detail.
+
+STYLE
+- Thick black outlines, large flat areas, few small details, readable at a glance.

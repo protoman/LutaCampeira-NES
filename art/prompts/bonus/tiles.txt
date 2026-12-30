@@ -1,0 +1,39 @@
+Draw game art for the NES (1985 console). It must look like real NES art, because
+it will be cut up and converted to the console's limits.
+
+WHAT TO DRAW
+A stack of flat terracotta roof tiles resting on two stone blocks, seen from the
+front and very slightly from above, for a karate breaking test.
+
+THE FRAMES
+1. Whole: eight tiles.
+2. Top two broken.
+3. Broken half way down, the pieces sagging into a V.
+4. All broken, a heap between the two blocks.
+Also a row of three flying shards, each at most 16x16.
+
+SIZE AND LAYOUT
+- One image of 1024x1536 pixels (portrait).
+- Each stack is 64 wide and 48 high in game pixels (384x288 in the image).
+- Frames stacked in one column, the shards at the bottom.
+- The background of the whole image is flat magenta #FF00FF. It will be cut away,
+  so never use magenta inside the objects.
+- The same object has the same size, position and viewing angle in every frame.
+- NO text, letters, numbers, arrows, frames, shadows on the floor or labels.
+
+PIXELS
+- The sizes above are in game pixels. Draw them enlarged: every game pixel is a
+  sharp 6x6 block of image pixels, aligned to that grid.
+- No anti-aliasing, gradients, blur, glow, soft shadows or transparency.
+
+COLOUR LIMITS (the most important part)
+- Imagine each frame cut into squares of 8x8 game pixels.
+- Each square may contain BLACK plus at most 3 other colours, and those 3 must
+  all come from ONE of these groups:
+  Group A: brown #7D0800, orange #C84C0C, light orange #FF9A38
+  Group B: dark grey #747474, light grey #BCBCBC, white #FCFCFC
+- Use only these colours and black #000000.
+- Change from one group to another along black outlines, never inside a detail.
+
+STYLE
+- Thick black outlines, large flat areas, few small details, readable at a glance.

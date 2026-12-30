@@ -57,10 +57,7 @@ vq_buf:     .res 16
   bne :-
   lda #0
   sta vq_n
-  lda #$20
-  sta $2006
-  lda #0
-  sta $2006
+  jsr ppu_top
 done:
   rts
 .endproc
@@ -71,11 +68,7 @@ done:
   lda #0
   sta $5130
   sta vq_n
-  lda #$3F
-  sta $2006
-  lda #0
-  sta $2006
-  ldx #0
+  jsr ppu_pal
 : lda plain_pal,x
   sta $2007
   inx
@@ -84,30 +77,12 @@ done:
   ; fall through
 .endproc
 .proc text_blank
-  ldx #0             ; no sprites
-  lda #$FF
-: sta OAM,x
-  inx
-  bne :-
-  lda #$20
-  sta $2006
-  lda #0
-  sta $2006
+  jsr oam_hide             ; no sprites
+  jsr ppu_top
   lda #2             ; ExRAM as plain RAM while filling it
   sta $5104
-  ldx #0
-: lda #0
-  sta $2007
-  sta $2007
-  sta $2007
-  sta $2007
   lda #HUD_BANK
-  sta $5C00,x
-  sta $5D00,x
-  sta $5E00,x
-  sta $5F00,x
-  inx
-  bne :-
+  jsr blank_screen
   rts
 .endproc
 plain_pal: .byte $0F,$30,$30,$30, $0F,$28,$28,$28, $0F,$30,$30,$30, $0F,$30,$30,$30
@@ -232,9 +207,7 @@ live:
 
 .proc newkeys        ; -> A, new, Z
   jsr read_pads
-  lda prev
-  eor #$FF
-  and pad
+  jsr new_press
   sta new
   rts
 .endproc
@@ -290,7 +263,7 @@ arrow_lo: .byte $69, $A9, $E9    ; column 9 of rows 19, 21 and 23
   and #BTN_DOWN
   beq :+
   lda title_row
-  cmp #2
+  cmp #1
   bcs :+
   inc title_row
 : pla
@@ -332,13 +305,13 @@ awake:
   and #(BTN_A|BTN_START)
   beq no
   lda title_row
-  cmp #2
-  beq :+
-  sta vs_mode        ; game start or versus: the title goes on to the selection
-  clc
+  bne :+
+  sta list_id        ; game mode: its own menu
+  sta list_row
+  jsr load_list
+  sec
   rts
-:
-  lda #0
+: lda #0
   sta opt_row
   jsr load_options
   sec
@@ -469,11 +442,8 @@ no:
   jsr screen_off
   lda #0
   sta $5130
-  lda #$3F
-  sta $2006
-  lda #0
-  sta $2006
-  ldx #0
+  sta vq_n           ; the title's arrow may still be waiting to be drawn
+  jsr ppu_pal
 : lda select_pal,x
   sta $2007
   inx
@@ -483,8 +453,7 @@ no:
   jsr bio_who
   tax
   ldy char_card,x    ; copy this card out of the selection screen
-  lda #BANK_LOAD
-  sta $5115
+  jsr map_load
   lda card_row_lo,y
   sta ptr
   lda card_row_hi,y
@@ -536,8 +505,7 @@ row:
   sta ptr+1
   lda #HUD_BANK
   jsr print          ; the bio is in the same bank as the card
-  lda #BANK_PLAY
-  sta $5115
+  jsr map_play
   lda #0
   sta bio_t
   sta bio_t+1
@@ -618,7 +586,9 @@ fight:
 .proc load_options
   jsr music_stop
   jsr text_begin
+  jsr map_load
   PRINT scr_options
+  jsr map_play
   lda #0
   sta row_at
   lda #MODE_OPTIONS
@@ -699,11 +669,9 @@ tests:
   beq draw
   lda opt_music
   sta m_kind
-  lda #BANK_MUSIC
-  sta $5115
+  jsr map_music
   jsr music_start
-  lda #BANK_PLAY
-  sta $5115
+  jsr map_play
   jmp draw
 sounds:
   cpx #5
@@ -887,11 +855,9 @@ start:
   jsr music_stop
   pla
   sta m_kind
-  lda #BANK_MUSIC
-  sta $5115
+  jsr map_music
   jsr music_start
-  lda #BANK_PLAY
-  sta $5115
+  jsr map_play
 done:
   rts
 .endproc
@@ -1193,7 +1159,9 @@ place:
 .proc load_name
   jsr music_stop
   jsr text_begin
+  jsr map_load
   PRINT scr_name
+  jsr map_play
   lda #10
   sta tmp
   lda #16
@@ -1287,7 +1255,9 @@ finish:
 
 .proc load_scores
   jsr text_begin
+  jsr map_load
   PRINT scr_scores
+  jsr map_play
   lda #10
   sta tmp
   lda #0
@@ -1404,5 +1374,8 @@ done:
 : cmp #MODE_NAME
   bne :+
   jmp name_tick
+: cmp #MODE_LIST
+  bne :+
+  jmp list_tick
 : jmp bio_tick
 .endproc

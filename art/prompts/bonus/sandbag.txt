@@ -1,0 +1,38 @@
+Draw game art for the NES (1985 console). It must look like real NES art, because
+it will be cut up and converted to the console's limits.
+
+WHAT TO DRAW
+A heavy leather punching bag hanging from a chain, seen from the front.
+
+THE FRAMES
+1. Hanging straight.
+2. Swinging to the left.
+3. Swinging to the right.
+4. Bulging from a very hard hit.
+5. Torn open, sand pouring out.
+
+SIZE AND LAYOUT
+- One image of 1536x1024 pixels (landscape).
+- Each bag, chain included, is 40 wide and 80 high in game pixels (240x480 in the
+  image). Frames side by side, the chain's top at the same height in all of them.
+- The background of the whole image is flat magenta #FF00FF. It will be cut away,
+  so never use magenta inside the objects.
+- The same object has the same size, position and viewing angle in every frame.
+- NO text, letters, numbers, arrows, frames, shadows on the floor or labels.
+
+PIXELS
+- The sizes above are in game pixels. Draw them enlarged: every game pixel is a
+  sharp 6x6 block of image pixels, aligned to that grid.
+- No anti-aliasing, gradients, blur, glow, soft shadows or transparency.
+
+COLOUR LIMITS (the most important part)
+- Imagine each frame cut into squares of 8x8 game pixels.
+- Each square may contain BLACK plus at most 3 other colours, and those 3 must
+  all come from ONE of these groups:
+  Group A: brown #7D0800, orange #C84C0C, light orange #FF9A38
+  Group B: dark grey #747474, light grey #BCBCBC, white #FCFCFC
+- Use only these colours and black #000000.
+- Change from one group to another along black outlines, never inside a detail.
+
+STYLE
+- Thick black outlines, large flat areas, few small details, readable at a glance.

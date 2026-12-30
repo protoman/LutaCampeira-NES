@@ -11,11 +11,7 @@ WIDE_VS = 14         ; a portrait's width in tiles
   jsr screen_off
   lda #1             ; its tiles are past the first 256 KB
   sta $5130
-  ldx #0             ; no sprites
-  lda #$FF
-: sta OAM,x
-  inx
-  bne :-
+  jsr oam_hide             ; no sprites
   ldy cursor         ; the two characters, while their table is mapped
   lda card_char,y
   sta tmp+5
@@ -26,11 +22,9 @@ WIDE_VS = 14         ; a portrait's width in tiles
   sta vs_who+1
   lda #2             ; ExRAM as plain RAM while filling it
   sta $5104
-  lda #BANK_LOGO     ; the screen's data and builder share the logo's bank
-  sta $5115
+  jsr map_logo     ; the screen's data and builder share the logo's bank
   jsr vs_fill
-  lda #BANK_PLAY
-  sta $5115
+  jsr map_play
   lda #1
   sta $5104
   lda #MODE_VS
@@ -62,14 +56,7 @@ announce:
   bcs go
   cmp #VS_SKIP
   bcc stay
-  lda prev           ; a new press on either pad
-  eor #$FF
-  and pad
-  sta tmp
-  lda prev+1
-  eor #$FF
-  and pad+1
-  ora tmp
+  jsr new_both           ; a new press on either pad
   and #(BTN_A|BTN_START)
   bne go
 stay:
@@ -82,19 +69,13 @@ go:
 .segment "LOGO"
 ; tmp+5, tmp+6 = the characters on the left and on the right
 .proc vs_fill
-  lda #$3F
-  sta $2006
-  lda #0
-  sta $2006
+  jsr ppu_pal
   lda tmp+5
   jsr palettes
   lda tmp+6
   jsr palettes
 
-  lda #$20           ; blank, with tile 0 of the lettering
-  sta $2006
-  lda #0
-  sta $2006
+  jsr ppu_top           ; blank, with tile 0 of the lettering
   ldy #4
   ldx #0
 : lda #0

@@ -48,6 +48,7 @@ BTN_B = $40
   .incbin "build/title_chr.bin"
   .incbin "build/logo_chr.bin"       ; 4 KB bank 51
   .incbin "build/hud_chr.bin"        ; 4 KB bank 52
+  .incbin "build/bonus_chr.bin"      ; banks 53..60: the parking lot and the four cars
 .segment "LOGO"
 logo_data:  .incbin "build/logo_data.bin"   ; 1 KB of names, 1 KB of attributes
 .segment "SPRCHR"
@@ -217,6 +218,14 @@ rwin:       .res 1       ; who took the round: 0, 1, or 2 for nobody
 cont_n:     .res 1
 cont_won:   .res 1       ; continue screen: Start was pressed
 vs_who:     .res 2       ; VS screen: the two characters
+arena:      .res 1       ; Versus: the stage picked
+bonus:      .res 1       ; the bonus stage is on
+car_hp:     .res 1
+car_state:  .res 1       ; 0 whole .. 3 wrecked
+list_id:    .res 1       ; which list the menu shows, its chosen line,
+list_row:   .res 1
+free_bonus: .res 1       ; and whether a bonus stage was picked from it
+picking:    .res 1       ; and whether it is being picked
 heat:       .res 2       ; damage taken in quick succession
 heat_t:     .res 2
 dizzy:      .res 2       ; frames of dizziness left
@@ -237,6 +246,8 @@ flash:      .res 1       ; frames left of the logo shining white
 .include "build/logo.inc"
 .include "build/hud.inc"
 .include "src/vs.inc"
+.include "src/arena.inc"
+.include "src/bonus.inc"
 .segment "RODATA"
 .include "src/sfx.inc"
 .segment "MUSIC"
@@ -247,6 +258,8 @@ flash:      .res 1       ; frames left of the logo shining white
 .include "src/fight.inc"
 .include "src/save.inc"
 .include "src/menu.inc"
+.include "src/modes.inc"
+.segment "RODATA"
 .segment "CODE"
 .include "build/post.inc"
 .include "build/end.inc"
@@ -676,6 +689,12 @@ next:
 
 ; X = fighter
 .proc update
+  cpx #1             ; the bonus stage's car is not a fighter
+  bne :+
+  lda bonus
+  beq :+
+  rts
+:
   jsr cool_down
   jsr read_motion
   lda #0
@@ -1773,7 +1792,10 @@ done:
 
 ; Fighters and projectiles live in screen coordinates: scrolling shifts them all.
 .proc camera
-  lda xh
+  lda bonus          ; the bonus stage does not scroll
+  beq :+
+  rts
+: lda xh
   ldy xh+1
   cmp xh+1
   bcc :+
@@ -1892,8 +1914,7 @@ limit:               ; tmp+2 = min(tmp+2, A)
   sta $5C80+row*32,x
   iny
 .endrepeat
-  lda #BANK_PLAY
-  sta $5115
+  jsr map_play
   rts
 .endproc
 
@@ -1927,6 +1948,12 @@ done:
 
 ; X = fighter. Append its metasprite to OAM.
 .proc draw
+  cpx #1             ; the bonus stage's car is not a fighter
+  bne :+
+  lda bonus
+  beq :+
+  rts
+:
   jsr frame_ptr
   ldy #8
   lda (fptr),y
@@ -2044,8 +2071,7 @@ next:
   dec tmp
   bne loop
   stx oam_i
-  lda #BANK_PLAY
-  sta $5115
+  jsr map_play
   rts
 .endproc
 
@@ -2081,7 +2107,10 @@ hide:
 .proc tick
   inc ticks
   jsr read_pads
-  jsr demo_gate
+  lda picking
+  beq :+
+  jmp pick_tick
+: jsr demo_gate
   bcc :+
   rts
 : jsr pause_check
@@ -2126,7 +2155,10 @@ hide:
   jsr clamp_x
   ldx #0             ; projectile_hit moved the other fighter
   jsr clamp_x
-  jsr camera
+  lda bonus
+  beq :+
+  jsr bonus_step
+: jsr camera
   jmp build_oam
 over:
   jmp round_over
@@ -2144,6 +2176,8 @@ waiting:
   bne :+
   lda rwin
   cmp #2
+  bne :+
+  lda bonus
   bne :+
   lda #MSG_DRAW
   jsr say
@@ -2189,6 +2223,10 @@ finished:
   jsr demo_over
   bcc :+
   rts
+:
+  lda bonus
+  beq :+
+  jmp bonus_over
 :
   lda wins
   cmp #WINS_NEEDED
@@ -2277,27 +2315,12 @@ row:
   inx
   cpx #16
   bne :-
-  lda #$20
-  sta $2006
-  lda #0
-  sta $2006
+  jsr ppu_top
   lda #2             ; ExRAM as plain RAM while filling it
   sta $5104
-  ldx #0             ; blank: the space in the lettering's bank (31); the cards'
-: lda #0             ; own first tile is part of a frame
-  sta $2007
-  sta $2007
-  sta $2007
-  sta $2007
   lda #31
-  sta $5C00,x
-  sta $5D00,x
-  sta $5E00,x
-  sta $5F00,x
-  inx
-  bne :-
-  lda #BANK_LOAD
-  sta $5115
+  jsr blank_screen
+  jsr map_load
   ldx #1
 each:
   txa
@@ -2313,15 +2336,10 @@ each:
   dex
   bpl each
   jsr post_text
-  lda #BANK_PLAY
-  sta $5115
+  jsr map_play
   lda #1
   sta $5104
-  lda #$FF           ; no sprites
-  ldx #0
-: sta OAM,x
-  inx
-  bne :-
+  jsr oam_hide           ; no sprites
   lda #2
   sta mode
   lda versus         ; "you win" only means something against the computer
@@ -2342,28 +2360,40 @@ each:
   inc post_t
   rts
 ready:
-  lda prev
-  eor #$FF
-  and pad
+  jsr new_press
   and #(BTN_A|BTN_START)
   bne go
   rts
 go:
   lda versus
-  bne menu
-  lda winner
+  beq :+
+  jmp load_select
+: lda winner
   beq :+
   jmp load_continue  ; player 1 lost
 :
   ldy f_char+1
   lda #1
   sta beaten,y
+  ldx #10            ; a bonus stage after the third and the sixth
+  ldy #0
+: lda beaten,x
+  beq :+
+  iny
+: dex
+  bpl :--
+  cpy #3
+  beq :+
+  cpy #6
+  bne ladder
+: jmp load_bonus
+.endproc
+
+.proc ladder
   lda f_char         ; the next one, drawn from those not yet beaten
   jsr next_opponent
   bcc found
   jmp champion       ; the score table, then this fighter's ending
-menu:
-  jmp load_select    ; lost, two players, or champion without an ending
 found:
   tay
   lda char_card,y
@@ -2415,7 +2445,7 @@ put:
   sta $4017
   lda #2
   sta $5100          ; PRG: 16 KB at $8000, then two of 8 KB
-  lda #BANK_PLAY
+  lda #BANK_PLAY      ; written out: the shared routines are at $C000, not mapped yet
   sta $5115
   lda #$FE           ; the code at $C000 stays; $5117 is swapped for voices
   sta $5116
@@ -2441,7 +2471,114 @@ put:
   jmp setup
 .endproc
 
+; ---- short sequences that were written out all over ----
 .segment "CODE"
+.proc ppu_top        ; the PPU address at the first name table. A = 0.
+  lda #$20
+  sta $2006
+  lda #0
+  sta $2006
+  rts
+.endproc
+.proc ppu_pal        ; the PPU address at the palettes. A = X = 0.
+  lda #$3F
+  sta $2006
+  lda #0
+  sta $2006
+  tax
+  rts
+.endproc
+.proc oam_hide       ; no sprites. A = $FF, X = 0.
+  lda #$FF
+  ldx #0
+: sta OAM,x
+  inx
+  bne :-
+  rts
+.endproc
+.proc new_press      ; A = pad 1's new presses
+  lda prev
+  eor #$FF
+  and pad
+  rts
+.endproc
+.proc new_both       ; A = either pad's. Uses tmp.
+  lda prev+1
+  eor #$FF
+  and pad+1
+  sta tmp
+  jsr new_press
+  ora tmp
+  rts
+.endproc
+.proc blank_screen   ; screen off, ExRAM open: blank names, every attribute = A. Uses X, Y.
+  tay
+  ldx #0
+: lda #0
+  sta $2007
+  sta $2007
+  sta $2007
+  sta $2007
+  tya
+  sta $5C00,x
+  sta $5D00,x
+  sta $5E00,x
+  sta $5F00,x
+  inx
+  bne :-
+  rts
+.endproc
+.proc draw_picture   ; A, Y = a screen's 1 KB of names and then 1 KB of attributes,
+  sta ptr            ; mapped. The screen is off, ExRAM open. Leaves ptr past both, Y = 0.
+  sty ptr+1
+.endproc             ; falls into draw_at
+.proc draw_at        ; the same, ptr already set
+  ldx #4
+  ldy #0
+names:
+  lda (ptr),y
+  sta $2007
+  iny
+  bne names
+  inc ptr+1
+  dex
+  bne names
+  lda #0
+  sta tmp
+  lda #$5C
+  sta tmp+1
+  ldx #4
+attributes:
+  lda (ptr),y
+  sta (tmp),y
+  iny
+  bne attributes
+  inc ptr+1
+  inc tmp+1
+  dex
+  bne attributes
+  rts
+.endproc
+.proc map_play
+  lda #BANK_PLAY
+  sta $5115
+  rts
+.endproc
+.proc map_load
+  lda #BANK_LOAD
+  sta $5115
+  rts
+.endproc
+.proc map_logo
+  lda #BANK_LOGO
+  sta $5115
+  rts
+.endproc
+.proc map_music
+  lda #BANK_MUSIC
+  sta $5115
+  rts
+.endproc
 .proc screen_off
   lda #0
   sta $2000          ; NMI off
@@ -2490,53 +2627,19 @@ tuned:
   sta ptr
   lda end_hi,x
   sta ptr+1
-  ldx #0             ; no sprites
-  lda #$FF
-: sta OAM,x
-  inx
-  bne :-
-  lda #$20
-  sta $2006
-  lda #0
-  sta $2006
+  jsr oam_hide             ; no sprites
+  jsr ppu_top
   lda #2             ; ExRAM as plain RAM while filling it
   sta $5104
-  ldx #4
-  ldy #0
-names:
-  lda (ptr),y
-  sta $2007
-  iny
-  bne names
-  inc ptr+1
-  dex
-  bne names
-  lda #0
-  sta tmp
-  lda #$5C
-  sta tmp+1
-  ldx #4
-attributes:
-  lda (ptr),y
-  sta (tmp),y
-  iny
-  bne attributes
-  inc ptr+1
-  inc tmp+1
-  dex
-  bne attributes
-  lda #$3F
-  sta $2006
-  lda #0
-  sta $2006
+  jsr draw_at
+  jsr ppu_pal
 colours:
   lda (ptr),y
   sta $2007
   iny
   cpy #16
   bne colours
-  lda #BANK_PLAY
-  sta $5115
+  jsr map_play
   lda #1
   sta $5104
   lda #4
@@ -2568,9 +2671,7 @@ ready:
   cmp #WARN_FRAMES
   bcs warned
 page:
-  lda prev
-  eor #$FF
-  and pad
+  jsr new_press
   and #(BTN_A|BTN_START)
   beq done
   lda end_left
@@ -2598,58 +2699,21 @@ LOGO_END = 170
   sta $5130
   sta logo_t
   sta flash
-  ldx #0             ; no sprites
-  lda #$FF
-: sta OAM,x
-  inx
-  bne :-
-  lda #$3F
-  sta $2006
-  lda #0
-  sta $2006
-  ldx #0
+  jsr oam_hide             ; no sprites
+  jsr ppu_pal
 : lda logo_pal,x
   sta $2007
   inx
   cpx #16
   bne :-
-  lda #$20
-  sta $2006
-  lda #0
-  sta $2006
+  jsr ppu_top
   lda #2             ; ExRAM as plain RAM while filling it
   sta $5104
-  lda #BANK_LOGO
-  sta $5115
-  ldx #0
-: lda logo_data,x
-  sta $2007
-  inx
-  bne :-
-: lda logo_data+256,x
-  sta $2007
-  inx
-  bne :-
-: lda logo_data+512,x
-  sta $2007
-  inx
-  bne :-
-: lda logo_data+768,x
-  sta $2007
-  inx
-  bne :-
-: lda logo_data+1024,x
-  sta $5C00,x
-  lda logo_data+1280,x
-  sta $5D00,x
-  lda logo_data+1536,x
-  sta $5E00,x
-  lda logo_data+1792,x
-  sta $5F00,x
-  inx
-  bne :-
-  lda #BANK_PLAY
-  sta $5115
+  jsr map_logo
+  lda #<logo_data
+  ldy #>logo_data
+  jsr draw_picture
+  jsr map_play
   lda #1
   sta $5104
   lda #5
@@ -2680,9 +2744,7 @@ LOGO_END = 170
   beq over
   cmp #RING_1        ; A or Start skips, once something has been seen
   bcc done
-  lda prev
-  eor #$FF
-  and pad
+  jsr new_press
   and #(BTN_A|BTN_START)
   beq done
 over:
@@ -2712,11 +2774,7 @@ ring:
 
 ; In the blank: the logo's colours, all white while it shines.
 .proc logo_colours
-  lda #$3F
-  sta $2006
-  lda #0
-  sta $2006
-  ldx #0
+  jsr ppu_pal
 next:
   lda logo_pal,x
   ldy flash
@@ -2729,65 +2787,28 @@ put:
   inx
   cpx #16
   bne next
-  lda #$20           ; leave the address off the palette
-  sta $2006
-  lda #0
-  sta $2006
+  jsr ppu_top           ; leave the address off the palette
   rts
 .endproc
 
 ; The title screen, shown at power on.
 .proc load_title
   jsr screen_off
-  lda #$3F
-  sta $2006
-  ldx #0
-  stx $2006
+  jsr ppu_pal
 : lda title_pal,x
   sta $2007
   inx
   cpx #16
   bne :-
-  ldx #0             ; no sprites
-  lda #$FF
-: sta OAM,x
-  inx
-  bne :-
-  lda #$20
-  sta $2006
-  lda #0
-  sta $2006
+  jsr oam_hide             ; no sprites
+  jsr ppu_top
   lda #2             ; ExRAM as plain RAM while filling it
   sta $5104
-  lda #BANK_LOAD
-  sta $5115
-  ldx #0
-: lda title_nt,x
-  sta $2007
-  lda title_ex,x
-  sta $5C00,x
-  inx
-  bne :-
-: lda title_nt+256,x
-  sta $2007
-  lda title_ex+256,x
-  sta $5D00,x
-  inx
-  bne :-
-: lda title_nt+512,x
-  sta $2007
-  lda title_ex+512,x
-  sta $5E00,x
-  inx
-  bne :-
-: lda title_nt+768,x
-  sta $2007
-  lda title_ex+768,x
-  sta $5F00,x
-  inx
-  bne :-
-  lda #BANK_PLAY
-  sta $5115
+  jsr map_load
+  lda #<title_nt
+  ldy #>title_nt
+  jsr draw_picture
+  jsr map_play
   jsr title_extra
   lda #TITLE_SONG
   jsr play_song
@@ -2801,22 +2822,14 @@ put:
 .proc title_tick
   inc ticks
   jsr read_pads
-  lda prev
-  eor #$FF
-  and pad
+  jsr new_press
   beq quiet
   jsr title_move
   pha
   jsr cheat_key
   pla
   bcs done
-  pha
   jsr title_hook
-  pla
-  bcs done
-  and #(BTN_A|BTN_START)
-  beq done
-  jmp load_select
 done:
   rts
 quiet:               ; nothing new: count towards the attract loop
@@ -2828,10 +2841,7 @@ quiet:               ; nothing new: count towards the attract loop
   jsr screen_off
   lda #0
   sta $5130
-  lda #$3F
-  sta $2006
-  ldx #0
-  stx $2006
+  jsr ppu_pal
 : lda select_pal,x
   sta $2007
   inx
@@ -2843,44 +2853,17 @@ quiet:               ; nothing new: count towards the attract loop
   inx
   cpx #16
   bne :-
-  lda #$20
-  sta $2006
-  lda #0
-  sta $2006
+  jsr ppu_top
   lda #2             ; ExRAM as plain RAM while filling it
   sta $5104
-  lda #BANK_LOAD
-  sta $5115
-  ldx #0
-: lda select_nt,x
-  sta $2007
-  lda select_ex,x
-  sta $5C00,x
-  inx
-  bne :-
-: lda select_nt+256,x
-  sta $2007
-  lda select_ex+256,x
-  sta $5D00,x
-  inx
-  bne :-
-: lda select_nt+512,x
-  sta $2007
-  lda select_ex+512,x
-  sta $5E00,x
-  inx
-  bne :-
-: lda select_nt+768,x
-  sta $2007
-  lda select_ex+768,x
-  sta $5F00,x
-  inx
-  bne :-
+  jsr map_load
+  lda #<select_nt
+  ldy #>select_nt
+  jsr draw_picture
   jsr hide_bosses
   jsr new_run
   jsr grey_beaten
-  lda #BANK_PLAY
-  sta $5115
+  jsr map_play
   lda #1
   sta $5104
   lda #0
@@ -3010,14 +2993,15 @@ done:
   sta picked         ; cancelled: draw again next time
   beq draw
 alone:
-  lda picked
+  lda free_bonus     ; a bonus stage has no opponent to draw
+  beq :+
+  jmp load_bonus
+: lda picked
   bne counting
   jsr draw_opponent  ; and a moment to see who it is
   jmp draw
 counting:
-  lda prev
-  eor #$FF
-  and pad
+  jsr new_press
   and #BTN_START
   bne one
   dec countdown
@@ -3028,14 +3012,7 @@ one:
 two:
   ldx #1
   jsr select_input
-  lda prev           ; Select, on either pad: back to the title
-  eor #$FF
-  and pad
-  sta tmp
-  lda prev+1
-  eor #$FF
-  and pad+1
-  ora tmp
+  jsr new_both           ; Select, on either pad: back to the title
   and #BTN_SELECT
   beq :+
   jmp load_title
@@ -3047,7 +3024,7 @@ two:
   lda #1
 go:
   sta versus
-  jmp load_vs
+  jmp to_match
 waiting:
   lda #30
   sta countdown
@@ -3276,12 +3253,20 @@ next:
   jsr screen_off
   lda #0
   sta $5130
-  lda #$3F
-  sta $2006
-  ldx #0
-  stx $2006
-  ldy cursor+1       ; the fight is at the opponent's home
+  jsr ppu_pal
+  lda bonus
+  bne picked
+  lda versus         ; in Versus the players picked the arena
+  beq home
+  lda demo
+  bne home
+picked:
+  lda arena
+  jmp there
+home:
+  ldy cursor+1       ; else the fight is at the opponent's home
   lda card_char,y    ; stages are in the order of the characters
+there:
   sta stage
   tay
   lda stage_lol,y
@@ -3359,10 +3344,7 @@ colours:
   dex
   bpl colours
   jsr accent_palettes
-  lda #$20           ; both nametables
-  sta $2006
-  lda #0
-  sta $2006
+  jsr ppu_top           ; both nametables
   sta ptr
   ldy stage
   lda stage_nth,y    ; page aligned: STAGES starts with 2 KB maps
@@ -3378,8 +3360,7 @@ colours:
   inc ptr+1
   dex
   bne :-
-  lda #BANK_PLAY
-  sta $5115
+  jsr map_play
 
   lda #2             ; ExRAM as plain RAM while filling it
   sta $5104
@@ -3413,13 +3394,18 @@ colours:
   sta over_t
   jsr game_init
   jsr build_oam
+  lda picking
+  ora bonus
+  beq :+
+  jsr map_logo
+  jsr screen_extra
+  jsr map_play
+:
   lda m_on           ; the music carries on between rounds
   bne :+
-  lda #BANK_MUSIC
-  sta $5115
+  jsr map_music
   jsr music_start    ; a register stream maps its own bank
-  lda #BANK_PLAY
-  sta $5115
+  jsr map_play
 :
   jmp screen_on
 .endproc
@@ -3479,11 +3465,9 @@ ran:
   lda paused         ; only ever set during a fight
   bne silent
   jsr sfx_update
-  lda #BANK_MUSIC
-  sta $5115
+  jsr map_music
   jsr music_update
-  lda #BANK_PLAY
-  sta $5115
+  jsr map_play
 silent:
   lda #0
   sta frame_done
