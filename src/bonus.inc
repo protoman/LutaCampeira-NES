@@ -6,7 +6,7 @@ BONUS_STAGE = 11
 CAR_X = 128          ; its middle, on the screen (the camera stays put)
 CAR_LEFT = 50        ; how near a fighter on the ground can come, from each side
 CAR_RIGHT = 206
-CAR_HIGH = 44        ; a jump higher than this passes over it
+VAULT = 2            ; extra pixels a frame while going over it
 
 .segment "RODATA"
 car_box:             ; a frame record: hurt box only
@@ -93,14 +93,51 @@ whole:
   sta heat+1
   sta dizzy+1
 
-  lda yh             ; and nobody walks through it
-  cmp #CAR_HIGH
+  lda xh             ; it is solid up to its outline
+  sec
+  sbc #CAR_LEFT
+  cmp #CAR_RIGHT-CAR_LEFT
   bcs clear
+  lsr a
+  lsr a
+  lsr a
+  tax
+  lda yh
+  beq block          ; nobody walks through it
+  cmp car_roof,x
+  bcs clear
+  lda jvx            ; a jump going sideways rides the outline to the other side
+  beq block
+  cmp #1
+  bne :+
+  lda xh
+  clc
+  adc #VAULT
+  jmp over
+: lda xh
+  sec
+  sbc #VAULT
+over:
+  sta xh
+  sec
+  sbc #CAR_LEFT
+  cmp #CAR_RIGHT-CAR_LEFT
+  bcs clear          ; past the end: fall from here
+  lsr a
+  lsr a
+  lsr a
+  tax
+  lda car_roof,x
+  sta yh
+  lda #0
+  sta yl
+  sta vyl
+  sta vyh
+  jmp clear
+block:
   lda xh
   cmp #CAR_LEFT+1
   bcc clear
-  cmp #CAR_RIGHT
-  bcs clear
   ldx #CAR_LEFT
   cmp #CAR_X
   bcc :+
@@ -171,6 +208,8 @@ row:
   bne row
 done:
   rts
+; its height every 8 pixels from CAR_LEFT: bumper, bonnet, windscreen, roof, tail
+car_roof: .byte 18,22,31,35,38,40,44,52,56,56,56,55,53,50,43,36,28,20,18,18
 car_lo: .lobytes car_ex, car_ex+160, car_ex+320, car_ex+480
 car_hi: .hibytes car_ex, car_ex+160, car_ex+320, car_ex+480
 car_ex: .incbin "build/bonus_car.bin"

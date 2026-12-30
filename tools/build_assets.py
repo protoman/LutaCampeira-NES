@@ -339,8 +339,10 @@ for F in FIGHTERS:
         mine[role] = script(m)
     for r in roles:
         roles[r].append(mine.get(r, 0))
+out.append('.pushseg\n.segment "LOGO"')   # read by the computer player, which lives there
 for r, values in roles.items():
     table(f"cpu_{r}", values)
+out.append(".popseg")
 table("move_knock", [int(bool(m["input"].get("motion")) and m["input"]["strength"] == "strong") for m in moves])
 table("move_glow", glow)
 table("move_air", [int(m["input"].get("stance") == "jump") for m in moves])

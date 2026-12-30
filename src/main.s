@@ -255,6 +255,7 @@ flash:      .res 1       ; frames left of the logo shining white
 .segment "CODE"
 .include "src/player.inc"
 .include "src/cpu.inc"
+.include "src/far.inc"
 .include "src/fight.inc"
 .include "src/save.inc"
 .include "src/menu.inc"
@@ -352,7 +353,9 @@ loop:
 .endproc
 
 ; X = fighter. Turn the pad into a direction and advance the motion matchers.
-.proc read_motion
+.pushseg
+.segment "LOGO"
+.proc read_motion_far
   lda dir,x
   sta lastd,x
   lda #5
@@ -593,6 +596,7 @@ not_down:
 done:
   rts
 .endproc
+.popseg
 
 ; returns A = 0 standing, 1 crouching, 2 airborne
 .proc get_stance
@@ -1323,7 +1327,9 @@ gone:
 .endproc
 
 ; opposing projectiles cancel each other
-.proc clash
+.pushseg
+.segment "LOGO"
+.proc clash_far
   lda pon
   and pon+1
   beq done
@@ -1349,6 +1355,7 @@ gone:
 done:
   rts
 .endproc
+.popseg
 
 ; X = owner. Test its projectile against the other fighter.
 .proc projectile_hit
@@ -1406,7 +1413,9 @@ done:
 .endproc
 
 ; keep grounded fighters from overlapping
-.proc push_apart
+.pushseg
+.segment "LOGO"
+.proc push_apart_far
   lda yh
   ora yh+1
   ora down
@@ -1439,6 +1448,7 @@ right:
 done:
   rts
 .endproc
+.popseg
 
 ; tmp = fighter x + signed offset A, limited to 0..255
 .proc add_clamped
@@ -1791,7 +1801,9 @@ done:
 .endproc
 
 ; Fighters and projectiles live in screen coordinates: scrolling shifts them all.
-.proc camera
+.pushseg
+.segment "LOGO"
+.proc camera_far
   lda bonus          ; the bonus stage does not scroll
   beq :+
   rts
@@ -1893,6 +1905,7 @@ limit:               ; tmp+2 = min(tmp+2, A)
   sta tmp+2
 : rts
 .endproc
+.popseg
 
 ; A = stage column. ExRAM must be writable.
 .proc write_column

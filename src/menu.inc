@@ -333,9 +333,11 @@ both:
   jsr cpu_think
   jsr swap_players
   jsr cpu_think
-  ; fall through
+  jmp swap_players
 .endproc
-.proc swap_players
+.pushseg
+.segment "LOGO"
+.proc swap_players_far
 .macro SWAP field
   ldx field
   ldy field+1
@@ -364,6 +366,7 @@ both:
   bpl :-
   rts
 .endproc
+.popseg
 
 ; Y = level from the opponents beaten -> with the difficulty applied
 .proc level_adjust
@@ -864,7 +867,9 @@ done:
 
 ; A = player 1's character -> carry clear and A = whom to fight next, drawn from the eight
 ; not yet beaten and then the bosses in their order; carry set if none is left.
-.proc next_opponent
+.pushseg
+.segment "LOGO"
+.proc next_opponent_far
   sta tmp+4
   ldy #7
   ldx #0             ; how many could it be
@@ -915,6 +920,7 @@ each:
   rts
 boss_order: .byte 9, 8, 10    ; the billionaire, the president, Puton
 .endproc
+.popseg
 
 .proc draw_opponent
   ldy cursor

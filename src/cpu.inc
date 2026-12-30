@@ -42,7 +42,8 @@ ROLE_RISE  = $81
 ROLE_RUSH  = $82
 ROLE_CLOSE = $83
 
-.segment "RODATA"
+.pushseg             ; all in a swapped bank: entered through src/far.inc
+.segment "LOGO"
 s_wait:   .byte 0,8, 0,0
 s_walk:   .byte CF,20, 0,0
 s_back:   .byte CB,16, 0,0
@@ -89,8 +90,7 @@ block_chance: .byte 40, 70, 100, 130, 160, 190, 215, 230
 air_chance:   .byte 30, 60,  90, 120, 150, 180, 210, 230
 rest_frames:  .byte 34, 28,  22,  17,  12,   8,   4,   2
 
-.segment "CODE"
-.proc cpu_reset
+.proc cpu_reset_far
   lda #0
   sta cpu_t
   sta cpu_pm
@@ -127,16 +127,6 @@ count:
   sta cpu_t
   sta cpu_in
   sta cpu_rested
-  rts
-.endproc
-
-.proc random
-  lda seed
-  asl a
-  bcc :+
-  eor #$1D
-: sta seed
-  eor ticks
   rts
 .endproc
 
@@ -259,7 +249,7 @@ grounded:
   rts
 .endproc
 
-.proc cpu_think
+.proc cpu_think_far
   lda #0
   sta pad+1
   lda down+1
@@ -369,4 +359,15 @@ picked:
   tay
   jsr resolve
   jmp cpu_start
+.endproc
+.popseg
+
+.proc random
+  lda seed
+  asl a
+  bcc :+
+  eor #$1D
+: sta seed
+  eor ticks
+  rts
 .endproc

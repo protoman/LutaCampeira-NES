@@ -37,7 +37,7 @@ $(ROM): build/select.inc build/select_chr.bin build/select_nt.bin build/select_e
 build/music.inc: tools/midi_music.py tools/ftm_music.py tools/songs.py $(wildcard art/music/meu_boi_barroso.mid) $(wildcard art/music/other/*/*.regs.gz art/music/ending/*/*.regs.gz) art/music/Free_NES_Music_Pack/Famitracker\ Files/nes_02-doom.ftm art/music/Free_NES_Music_Pack/Famitracker\ Files/nes_07-jazz.ftm art/music/Free_NES_Music_Pack/Famitracker\ Files/nes_07-simple.ftm art/music/Free_NES_Music_Pack/Famitracker\ Files/nes_11-soft_then_loud.ftm art/music/Free_NES_Music_Pack/Famitracker\ Files/nes_19-upbeat.ftm art/music/Free_NES_Music_Pack/Famitracker\ Files/nes_23-chill.ftm
 	python3 tools/midi_music.py
 $(ROM): build/music.inc src/player.inc src/cpu.inc
-$(ROM): src/bonus.inc src/modes.inc
+$(ROM): src/bonus.inc src/modes.inc src/far.inc
 $(ROM): build/bonus_chr.bin build/bonus_car.bin
 build/bonus_chr.bin build/bonus_car.bin: build/stages.inc ;
 art/poses/800.png: art/sprites/fighter.png tools/cut_fighter.py
