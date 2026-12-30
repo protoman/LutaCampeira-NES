@@ -62,7 +62,7 @@ screen("scr_name", (5, None, 1, "NEW HIGH SCORE"), (10, 10, 0, "SCORE"), (13, No
        (21, None, 0, "UP DOWN: LETTER"), (23, None, 0, "A: NEXT  B: BACK"))
 screen("scr_modes", (5, None, 1, "GAME MODE"), (10, 12, 0, "ARCADE"), (12, 12, 0, "VERSUS"),
        (14, 12, 0, "BONUS"), (16, 12, 0, "RETURN"))
-screen("scr_bonus", (5, None, 1, "BONUS"), (10, 12, 0, "FUSCA"), (12, 12, 0, "RETURN"))
+screen("scr_bonus", (5, None, 1, "BONUS"), (10, 12, 0, "FUSCA"), (12, 12, 0, "TILES"), (14, 12, 0, "RETURN"))
 for i, lines in enumerate(BIOS):
     assert len(lines) <= 6 and max(map(len, lines)) <= 28, lines
     screen(f"bio{i}", *[(14 + 2 * k, None, 0, s) for k, s in enumerate(lines)])

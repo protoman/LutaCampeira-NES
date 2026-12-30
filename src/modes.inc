@@ -28,7 +28,7 @@ shown:
   ldx #3             ; the last line: RETURN
   lda list_id
   beq :+
-  ldx #1
+  ldx #2
 : stx tmp
   lda new
   and #BTN_UP
@@ -81,9 +81,10 @@ chosen:
 bonuses:
   lda #1
   jmp show_list
-bonus_picked:        ; there is one so far; choose who plays it
-  lda #1
-  sta free_bonus
+bonus_picked:        ; choose who plays it
+  ldy list_row
+  iny
+  sty free_bonus
   lda #0
   sta vs_mode
   jmp load_select

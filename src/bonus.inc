@@ -2,21 +2,22 @@
 ; The car is fighter 2, never drawn or moved, with a hurt box as wide as itself: hits,
 ; projectiles, the health bar and the clock are the fight's own.
 
-BONUS_STAGE = 11
+BONUS_STAGE = 11     ; bonus is 1; 2 is the tile breaking stage, after it
+TILES_X = 84         ; where the breaker stands
+TILES_POWER = 4      ; what a press adds to the power, which drains by 1 in 8 frames
 CAR_X = 128          ; its middle, on the screen (the camera stays put)
 CAR_LEFT = 50        ; how near a fighter on the ground can come, from each side
 CAR_RIGHT = 206
-VAULT = 2            ; extra pixels a frame while going over it
 
 .segment "RODATA"
 car_box:             ; a frame record: hurt box only
-  .byte <-72, 0, 144, 52,  0,0,0,0,  0,0,0
+  .byte <-72, 0, 144, 104,  0,0,0,0,  0,0,0
 
 .segment "CODE"
-.proc load_bonus
-  lda #1
+.proc load_bonus     ; A = 1 the car, 2 the tiles
   sta bonus
-  lda #BONUS_STAGE
+  clc
+  adc #BONUS_STAGE-1
   sta arena
   lda #0
   sta wins
@@ -31,11 +32,266 @@ car_box:             ; a frame record: hurt box only
   rts
 .endproc
 
+; The car is a floor the height of its outline. While the player is updated, yh counts from
+; that floor (lift), so standing, attacking and jumping work up there as on the ground; the
+; rest of the time it is the height above the ground, as everywhere else.
+.segment "CODE"
+.proc car_before     ; before the player's update
+  lda bonus
+  cmp #1
+  bne done
+  jsr map_logo
+  lda xh
+  sta car_px
+  lda yh             ; below the floor wraps, which the update takes as landing
+  sec
+  sbc lift
+  sta yh
+  jmp map_play
+done:
+  rts
+.endproc
+.proc car_after      ; after it
+  lda bonus
+  cmp #1
+  bne done
+  jsr map_logo
+  jsr car_stand
+  jmp map_play
+done:
+  rts
+.endproc
+
+.segment "CODE"
+.proc tiles_tick     ; the whole frame of the tile breaking stage
+  lda tile_phase
+  bne :+
+  jsr clock          ; five seconds to build up power
+: jsr map_logo
+  jsr tiles_step     ; chooses the player's buttons
+  jsr map_play
+  lda tile_phase
+  cmp #2
+  bne :+
+  jmp bonus_over
+: ldx #0
+  jsr update
+  jsr clamp_x
+  jmp build_oam
+.endproc
+
+.segment "LOGO"
+; The right-hand bar is the power: A and B fill it. Then comes one strong punch.
+.proc tiles_setup
+  lda #0
+  sta health+1
+  sta tile_phase
+  sta tile_t
+  sta tile_raw
+  sta car_state
+  sta frame+1
+  sta intro_len      ; no "round one" from the narrator
+  sta intro_t
+  sta secs
+  lda #5
+  sta secs+1
+  lda #TILES_X
+  sta xh
+  lda #128           ; to look at
+  sta xh+1
+  lda #MSG_MASH
+  sta hud_msg
+  lda #1
+  sta hud_dirty
+  rts
+.endproc
+
+.proc tiles_step
+  ldy pad            ; the buttons really held
+  lda tile_phase
+  bne blow
+  lda tile_raw
+  eor #$FF
+  and pad
+  and #BTN_A|BTN_B
+  sty tile_raw
+  beq idle
+  lda health+1
+  clc
+  adc #TILES_POWER
+  cmp #HEALTH
+  bcc :+
+  lda #HEALTH
+: sta health+1
+idle:
+  lda #0
+  sta pad
+  inc tile_t
+  lda tile_t
+  and #7
+  bne :+
+  lda health+1
+  beq :+
+  dec health+1
+: lda timeup
+  bne strike
+  lda health+1
+  cmp #HEALTH
+  bcc done
+strike:
+  lda #1
+  sta tile_phase
+  lda #0
+  sta tile_t
+done:
+  rts
+blow:
+  inc tile_t
+  lda #0
+  sta pad
+  lda tile_t
+  cmp #14            ; holding it makes it the strong punch
+  bcs :+
+  lda #BTN_A
+  sta pad
+: lda tile_t
+  cmp #150
+  bne :+
+  lda #2
+  sta tile_phase
+  rts
+: cmp #24
+  bne done
+  ldx #0             ; how far it broke
+  lda health+1
+  cmp #25
+  bcc :+
+  inx
+  cmp #50
+  bcc :+
+  inx
+  cmp #90
+  bcc :+
+  inx
+: stx car_state
+  lda tiles_lo,x
+  sta ptr
+  lda tiles_hi,x
+  sta ptr+1
+  lda #<($5C00+20*32+22)
+  sta cptr
+  lda #>($5C00+20*32+22)
+  sta cptr+1
+  ldx #6
+row:
+: bit $5204          ; ExRAM only takes writes while the picture is being drawn
+  bvc :-
+  ldy #9
+: lda (ptr),y
+  sta (cptr),y
+  dey
+  bpl :-
+  lda ptr
+  clc
+  adc #10
+  sta ptr
+  bcc :+
+  inc ptr+1
+: lda cptr
+  clc
+  adc #32
+  sta cptr
+  bcc :+
+  inc cptr+1
+: dex
+  bne row
+  rts
+tiles_lo: .lobytes tiles_ex, tiles_ex+60, tiles_ex+120, tiles_ex+180
+tiles_hi: .hibytes tiles_ex, tiles_ex+60, tiles_ex+120, tiles_ex+180
+tiles_ex: .incbin "build/tiles_states.bin"
+.endproc
+
+.segment "LOGO"
+; its height every 8 pixels from CAR_LEFT: bumper, bonnet, windscreen, roof, tail
+car_roof: .byte 18,22,31,35,38,40,44,52,56,56,56,55,53,50,43,36,28,20,18,18
+
+.proc car_floor      ; A = x -> A = the car's height there, 0 beside it
+  sec
+  sbc #CAR_LEFT
+  cmp #CAR_RIGHT-CAR_LEFT
+  bcs beside
+  lsr a
+  lsr a
+  lsr a
+  tay
+  lda car_roof,y
+  rts
+beside:
+  lda #0
+  rts
+.endproc
+
+.proc car_stand
+  lda yh
+  sta tmp+1          ; height above the old floor
+  clc
+  adc lift
+  sta yh             ; and above the ground
+  lda xh
+  jsr car_floor
+  sta tmp
+  lda tmp+1
+  ora vyh
+  ora vyl
+  bne airborne
+  lda lift           ; standing or walking
+  bne on_car
+  lda tmp
+  beq done
+  lda car_px         ; walked into its side
+  sta xh
+done:
+  rts
+on_car:
+  lda tmp
+  sta lift
+  beq done           ; walked off the end: yh is still up there, so it falls
+  sta yh             ; follow the outline
+  rts
+airborne:
+  lda yh
+  cmp tmp
+  bcs take           ; above it
+  lda vyh            ; just under it on the way down: land on it
+  bpl side
+  lda tmp
+  sec
+  sbc yh
+  cmp #13
+  bcs side
+take:
+  lda tmp
+  sta lift
+  rts
+side:                ; against its side: go no further
+  lda car_px
+  sta xh
+  jsr car_floor
+  cmp yh
+  bcc :+
+  lda yh
+: sta lift
+  rts
+.endproc
+
 .segment "LOGO"
 .proc screen_extra   ; load_fight, screen off: the stage select's or the bonus's touches
   lda bonus
   bne :+
   jmp arena_show
+: cmp #1
+  beq :+
+  jmp tiles_setup
 : lda #<car_box
   sta f_infl+1
   lda #>car_box
@@ -50,6 +306,7 @@ car_box:             ; a frame record: hurt box only
   sta car_state
   sta frame+1
   sta intro_len      ; no "round one" from the narrator
+  sta lift
   sta secs+1
   lda #3             ; thirty seconds
   sta secs
@@ -93,57 +350,6 @@ whole:
   sta heat+1
   sta dizzy+1
 
-  lda xh             ; it is solid up to its outline
-  sec
-  sbc #CAR_LEFT
-  cmp #CAR_RIGHT-CAR_LEFT
-  bcs clear
-  lsr a
-  lsr a
-  lsr a
-  tax
-  lda yh
-  beq block          ; nobody walks through it
-  cmp car_roof,x
-  bcs clear
-  lda jvx            ; a jump going sideways rides the outline to the other side
-  beq block
-  cmp #1
-  bne :+
-  lda xh
-  clc
-  adc #VAULT
-  jmp over
-: lda xh
-  sec
-  sbc #VAULT
-over:
-  sta xh
-  sec
-  sbc #CAR_LEFT
-  cmp #CAR_RIGHT-CAR_LEFT
-  bcs clear          ; past the end: fall from here
-  lsr a
-  lsr a
-  lsr a
-  tax
-  lda car_roof,x
-  sta yh
-  lda #0
-  sta yl
-  sta vyl
-  sta vyh
-  jmp clear
-block:
-  lda xh
-  cmp #CAR_LEFT+1
-  bcc clear
-  ldx #CAR_LEFT
-  cmp #CAR_X
-  bcc :+
-  ldx #CAR_RIGHT
-: stx xh
-clear:
   ldx #0             ; its state: one for every quarter of its health
   lda car_hp
   cmp #76
@@ -208,8 +414,6 @@ row:
   bne row
 done:
   rts
-; its height every 8 pixels from CAR_LEFT: bumper, bonnet, windscreen, roof, tail
-car_roof: .byte 18,22,31,35,38,40,44,52,56,56,56,55,53,50,43,36,28,20,18,18
 car_lo: .lobytes car_ex, car_ex+160, car_ex+320, car_ex+480
 car_hi: .hibytes car_ex, car_ex+160, car_ex+320, car_ex+480
 car_ex: .incbin "build/bonus_car.bin"

@@ -38,6 +38,9 @@ build/music.inc: tools/midi_music.py tools/ftm_music.py tools/songs.py $(wildcar
 	python3 tools/midi_music.py
 $(ROM): build/music.inc src/player.inc src/cpu.inc
 $(ROM): src/bonus.inc src/modes.inc src/far.inc
+build/stages.inc: art/prompts/bonus/tiles.png art/prompts/bonus/japanese_temple_bg.png
+build/tiles_chr.bin build/tiles_title.bin build/tiles_states.bin: build/stages.inc ;
+$(ROM): build/tiles_chr.bin build/tiles_title.bin build/tiles_states.bin
 $(ROM): build/bonus_chr.bin build/bonus_car.bin
 build/bonus_chr.bin build/bonus_car.bin: build/stages.inc ;
 art/poses/800.png: art/sprites/fighter.png tools/cut_fighter.py

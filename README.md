@@ -28,8 +28,10 @@ opponent; two people play each other in Versus.
 
 Choose with A for a fighter's usual colours, or B for the alternative ones. Two
 identical fighters never meet. A blocked special still takes a little health
-(never the last point). After the third and the sixth win of a one-player run comes a bonus stage: thirty
-seconds to wreck an old Beetle on a parking lot. The three bosses are unlocked by beating every opponent,
+(never the last point). A one-player run has two bonus stages. After the third win:
+thirty seconds to wreck an old Beetle on a parking lot, which you can climb on. After
+the sixth: five seconds of mashing A and B to fill the power bar, then one punch into a
+stack of roof tiles. The three bosses are unlocked by beating every opponent,
 or on the title screen with up, up, down, down, left, right, left, right, B, A.
 The unlock is saved in the cartridge's battery RAM; without it, it lasts until
 the power is off.

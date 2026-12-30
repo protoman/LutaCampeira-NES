@@ -564,6 +564,8 @@ for number, (name, draw) in enumerate(STAGES):
 
 lines, p, bar, split, up, down = bonus.build(len(STAGES), SEEN, planes)      # the twelfth
 data += lines; pals.append(p); bars.append(bar); splits.append(split); above.append(up); below.append(down)
+lines, p, bar, split, up, down = bonus.build_tiles(len(STAGES) + 1, SEEN, planes)
+data += lines; pals.append(p); bars.append(bar); splits.append(split); above.append(up); below.append(down)
 
 Path("build/stage_colours.json").write_text(json.dumps({"colours": FCEUX, "stages": shared,
                                                        "hud_tiles": [list(t) for t in hud_tiles]}))

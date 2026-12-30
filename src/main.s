@@ -45,10 +45,12 @@ BTN_B = $40
   .incbin "build/stage_billionaire_chr.bin"
   .incbin "build/stage_puton_chr.bin"
   .incbin "build/select_chr.bin"
-  .incbin "build/title_chr.bin"
+  .incbin "build/title_chr.bin", 0, 4096
+  .incbin "build/tiles_title.bin"  ; banks 49, 50: the title fills only bank 48
   .incbin "build/logo_chr.bin"       ; 4 KB bank 51
   .incbin "build/hud_chr.bin"        ; 4 KB bank 52
   .incbin "build/bonus_chr.bin"      ; banks 53..60: the parking lot and the four cars
+  .incbin "build/tiles_chr.bin"      ; banks 61..63: the temple yard and one tile stack
 .segment "LOGO"
 logo_data:  .incbin "build/logo_data.bin"   ; 1 KB of names, 1 KB of attributes
 .segment "SPRCHR"
@@ -222,6 +224,11 @@ arena:      .res 1       ; Versus: the stage picked
 bonus:      .res 1       ; the bonus stage is on
 car_hp:     .res 1
 car_state:  .res 1       ; 0 whole .. 3 wrecked
+lift:       .res 1       ; the floor under the player on the car: its height,
+car_px:     .res 1       ; and where the player was before this frame's step
+tile_phase: .res 1       ; tile breaking: 0 mashing, 1 the blow, 2 over
+tile_t:     .res 1
+tile_raw:   .res 1       ; the buttons really held last frame
 list_id:    .res 1       ; which list the menu shows, its chosen line,
 list_row:   .res 1
 free_bonus: .res 1       ; and whether a bonus stage was picked from it
@@ -2129,6 +2136,10 @@ hide:
 : jsr pause_check
   bcc :+
   rts
+: lda bonus
+  cmp #2
+  bne :+
+  jmp tiles_tick
 : jsr think          ; the computer's buttons
   jsr intro_step
   lda health
@@ -2138,9 +2149,11 @@ hide:
   jsr clock
   lda timeup
   bne over
+  jsr car_before
   ldx #0
   jsr update
   jsr clamp_x
+  jsr car_after
   ldx #1
   jsr update
   jsr clamp_x
@@ -2205,9 +2218,11 @@ waiting:
   sta pad+1
   sta prev
   sta prev+1
+  jsr car_before
   ldx #0
   jsr update
   jsr clamp_x
+  jsr car_after
   ldx #1
   jsr update
   jsr clamp_x
@@ -2395,8 +2410,10 @@ go:
   iny
 : dex
   bpl :--
+  lda #1             ; the car after the third win, the tiles after the sixth
   cpy #3
   beq :+
+  lda #2
   cpy #6
   bne ladder
 : jmp load_bonus
