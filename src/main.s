@@ -54,7 +54,9 @@ BTN_B = $40
 .segment "LOGO"
 logo_data:  .incbin "build/logo_data.bin"   ; 1 KB of names, 1 KB of attributes
 .segment "SPRCHR"
-  .incbin "build/sprites.bin", 0, 52*4096
+  .incbin "build/sprites.bin", 0, 40*4096
+  .incbin "build/bag_chr.bin"       ; banks 40, 41: the sandbag
+  .incbin "build/sprites.bin", 42*4096, 10*4096
 .incbin "build/vs_chr.bin"      ; the VS screen, banks 52..63 of this half
 .segment "CARDCHR"
   .incbin "build/post_chr.bin", 0, 31*4096   ; the cards, and in bank 30 big digits
@@ -229,6 +231,8 @@ car_px:     .res 1       ; and where the player was before this frame's step
 tile_phase: .res 1       ; tile breaking: 0 mashing, 1 the blow, 2 over
 tile_t:     .res 1
 tile_raw:   .res 1       ; the buttons really held last frame
+bag_t:      .res 1       ; where the sandbag is in its swing,
+bag_bulge:  .res 1       ; and how long it still shows the last hit
 list_id:    .res 1       ; which list the menu shows, its chosen line,
 list_row:   .res 1
 free_bonus: .res 1       ; and whether a bonus stage was picked from it
@@ -2115,6 +2119,7 @@ next:
   eor #1
   tax
   jsr draw
+  jsr bag_oam
   ldx oam_i
   lda #$FF
 hide:
@@ -2415,6 +2420,9 @@ go:
   beq :+
   lda #2
   cpy #6
+  beq :+
+  lda #3             ; the sandbag after the ninth
+  cpy #9
   bne ladder
 : jmp load_bonus
 .endproc

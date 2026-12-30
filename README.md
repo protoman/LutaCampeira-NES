@@ -31,7 +31,8 @@ identical fighters never meet. A blocked special still takes a little health
 (never the last point). A one-player run has two bonus stages. After the third win:
 thirty seconds to wreck an old Beetle on a parking lot, which you can climb on. After
 the sixth: five seconds of mashing A and B to fill the power bar, then one punch into a
-stack of roof tiles. The three bosses are unlocked by beating every opponent,
+stack of roof tiles. After the ninth: twenty seconds with a sandbag in a boxing gym,
+where hits landed as it swings toward you count for far more than the rest. The three bosses are unlocked by beating every opponent,
 or on the title screen with up, up, down, down, left, right, left, right, B, A.
 The unlock is saved in the cartridge's battery RAM; without it, it lasts until
 the power is off.

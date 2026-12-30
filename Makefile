@@ -41,6 +41,9 @@ $(ROM): src/bonus.inc src/modes.inc src/far.inc
 build/stages.inc: art/prompts/bonus/tiles.png art/prompts/bonus/japanese_temple_bg.png
 build/tiles_chr.bin build/tiles_title.bin build/tiles_states.bin: build/stages.inc ;
 $(ROM): build/tiles_chr.bin build/tiles_title.bin build/tiles_states.bin
+build/stages.inc: art/prompts/bonus/sandbag.png art/prompts/bonus/boxing_ring_bg.png
+build/bag_chr.bin build/bag_oam.bin: build/stages.inc ;
+$(ROM): build/bag_chr.bin build/bag_oam.bin
 $(ROM): build/bonus_chr.bin build/bonus_car.bin
 build/bonus_chr.bin build/bonus_car.bin: build/stages.inc ;
 art/poses/800.png: art/sprites/fighter.png tools/cut_fighter.py

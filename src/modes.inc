@@ -25,11 +25,8 @@ shown:
 .proc list_tick
   inc ticks
   jsr newkeys
-  ldx #3             ; the last line: RETURN
-  lda list_id
-  beq :+
-  ldx #2
-: stx tmp
+  ldx #3             ; the last line: RETURN, in both lists
+  stx tmp
   lda new
   and #BTN_UP
   beq :+

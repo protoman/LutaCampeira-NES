@@ -165,7 +165,7 @@ def build(have_midi):
     out.append("; per stage: the song's number, or $FF for the MIDI file's notes")
     out.append("stage_song:  .byte " + ",".join(
         "$FF" if n is None and have_midi else str(names.index(n or FALLBACK)) for n in STAGES)
-        + f",{names.index(SELECT)}" * 2)  # and the two bonus stages'
+        + f",{names.index(SELECT)}" * 3)  # and the three bonus stages'
     out.append("ending_song: .byte " + ",".join(str(names.index(n)) for n in ENDINGS))
     out.append(f"TITLE_SONG = {names.index(TITLE)}")
     out.append(f"SELECT_SONG = {names.index(SELECT)}")

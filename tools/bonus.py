@@ -234,3 +234,159 @@ def build_tiles(number, seen, planes):
     pals = ",".join(str(c) for p in T_SETS[:2] + [HUD] + T_SETS[3:] for c in p)
     print(f"tile stage: {len(count)} tiles, {len(keep)} kept")
     return lines, pals, "3", 1, HUD[1:], GREEN[1:]
+
+
+# ---- the sandbag stage: a boxing gym, and a bag drawn with sprites --------------------------
+R_SETS = [[0x0F, 0x12, 0x21, 0x30], [0x0F, 0x00, 0x10, 0x30], GREEN, [0x0F, 0x16, 0x27, 0x30]]
+R_BANKS = (("gaucho", 7), ("trucker", 23))      # the gym's two banks: a stage's unused fourth
+BAG_FIRST = 40                                  # sprite banks 40, 41 (4 KB)
+BAG_BANK = 128 + BAG_FIRST * 2                  # the same as the 2 KB number the game selects
+BAG_X, BAG_TOP = 152, 104                       # the chain's place on the screen
+BAG_K = 7.9                                     # art pixels per game pixel
+# each frame: its columns in the art, and the chain's middle there
+BAG_ART = ((0, 270, 153), (270, 600, 456), (600, 945, 750), (945, 1245, 1040), (1245, 1536, 1357))
+
+
+def build_ring(number, seen, planes):
+    """As build(). Writes the sandbag's sprites too: build/bag_chr.bin, build/bag_oam.bin."""
+    rgb = {c: np.array(seen[c], float) for p in R_SETS for c in p}
+    gym = Image.open("art/prompts/bonus/boxing_ring_bg.png").convert("RGB").resize((400, 208), Image.NEAREST)
+    full = np.zeros((240, 400, 3), int)
+    full[32:] = np.array(gym, int)
+
+    def tile(px):
+        best = None
+        for k in range(4):
+            cols = np.array([rgb[c] for c in R_SETS[k]])
+            far = (((px.reshape(64, 1, 3) - cols) ** 2) * (2, 4, 3)).sum(-1)
+            err = far.min(1).sum()
+            if best is None or err < best[0]:
+                best = err, k, tuple(int(i) for i in far.argmin(1))
+        return best[1], best[2]
+
+    where = {(x, y): tile(full[y*8:y*8+8, x*8:x*8+8]) for y in range(4, 30) for x in range(50)}
+    count = {}
+    for _, idx in where.values():
+        count[idx] = count.get(idx, 0) + 1
+    keep = sorted(count, key=lambda t: -count[t])[:512]
+    numbers = {t: n for n, t in enumerate(keep)}
+    patterns = np.array(keep)
+    cells = {}
+    for place, (k, idx) in where.items():
+        if idx in numbers:
+            n = numbers[idx]
+        else:                                   # the rarest become their nearest
+            cols = np.array([rgb[c] for c in R_SETS[k]])
+            n = int(((cols[patterns] - cols[np.array(idx)]) ** 2 * (2, 4, 3)).sum((1, 2)).argmin())
+        cells[place] = (n & 255, k << 6 | R_BANKS[n >> 8][1])
+    data = b"".join(planes(t) for t in keep).ljust(2 * 4096, b"\0")
+    for i, (stage, _) in enumerate(R_BANKS):
+        path = Path(f"build/stage_{stage}_chr.bin")
+        chr_data = bytearray(path.read_bytes())
+        assert not any(chr_data[3 * 4096:]), f"{stage}'s art now needs the bank the gym uses"
+        chr_data[3 * 4096:] = data[i * 4096:(i + 1) * 4096]
+        path.write_bytes(chr_data)
+
+    build_bag(seen)
+
+    nt = bytearray()
+    for screen_no in range(2):
+        for ty in range(30):
+            nt += bytes(cells.get((screen_no * 32 + tx, ty), (0, 0))[0] for tx in range(32))
+        nt += bytes(64)
+    ex = bytes(cells[x, y][1] for x in range(50) for y in range(4, 30))
+    Path("build/stage_ring_nt.bin").write_bytes(nt)
+    Path("build/stage_ring_ex.bin").write_bytes(ex)
+    preview = np.zeros((240, 400, 3), np.uint8)
+    for (x, y), (low, ex_byte) in cells.items():
+        n = low + (256 if (ex_byte & 63) == R_BANKS[1][1] else 0)
+        t = data[n * 16:n * 16 + 16]
+        for row in range(8):
+            for col in range(8):
+                c = (t[row] >> 7 - col & 1) | (t[row + 8] >> 7 - col & 1) << 1
+                preview[y*8+row, x*8+col] = seen[R_SETS[ex_byte >> 6][c]]
+    Image.fromarray(preview).save("art/ring_preview.png")
+    lines = [".segment \"META2\"", ".align 256",
+             f"stage{number}_nt: .incbin \"build/stage_ring_nt.bin\"",
+             f"stage{number}_ex: .incbin \"build/stage_ring_ex.bin\"",
+             f"stage{number}_lo: .byte " + ",".join(f"<(stage{number}_ex+{c*26})" for c in range(50)),
+             f"stage{number}_hi: .byte " + ",".join(f">(stage{number}_ex+{c*26})" for c in range(50))]
+    pals = ",".join(str(c) for p in R_SETS[:2] + [HUD] + R_SETS[3:] for c in p)
+    print(f"sandbag stage: {len(count)} tiles, {len(keep)} kept")
+    return lines, pals, "3", 1, HUD[1:], GREEN[1:]
+
+
+def build_bag(seen):
+    """The bag's five frames as 8x16 sprites: straight, toward the fighter, away, hit, torn.
+    Sprite palette 1 is the leather, 3 the chain and the sand (bag_setup loads both)."""
+    art = np.array(Image.open("art/prompts/bonus/sandbag.png").convert("RGB"), int)
+    solid = ~((art[..., 0] > 170) & (art[..., 2] > 170) & (art[..., 1] < 100))
+    top = np.nonzero(solid)[0].min()
+    colours = [np.array([seen[c] for c in p], float) for p in ([0x0F, 0x06, 0x17], [0x0F, 0x10, 0x37])]
+    banks = [[] for _ in range(4)]
+    lists = []
+
+    def sprite(px, m):
+        """64x... -> (32 bytes of tiles, which of the two palettes)"""
+        best = None
+        for k, cols in enumerate(colours):
+            far = ((px[m][:, None, :] - cols) ** 2 * (2, 4, 3)).sum(-1)
+            err = far.min(1).sum()
+            if best is None or err < best[0]:
+                best = err, k, far.argmin(1) + 1
+        grid = np.zeros((16, 8), int)
+        grid[m] = best[2]
+        out = bytearray()
+        for half in (grid[:8], grid[8:]):
+            for bit in (0, 1):
+                out += bytes(int("".join(str(v >> bit & 1) for v in row), 2) for row in half)
+        return bytes(out), best[1]
+
+    chain = None
+    for f, (x0, x1, middle) in enumerate(BAG_ART):
+        bank = banks[f // 2]
+        rows = 7 if f == 4 else 5
+        xs = np.nonzero(solid[:, x0:x1].any(0))[0]
+        left = x0 + xs.min()
+        dx = round((left - middle) / BAG_K)
+        w, h = 32, rows * 16
+        box = (left, top, left + round(w * BAG_K), top + round(h * BAG_K))
+        pick_x = np.minimum((left + (np.arange(w) + .5) * BAG_K).astype(int), x1 - 1)
+        pick_y = np.minimum((top + (np.arange(h) + .5) * BAG_K).astype(int), art.shape[0] - 1)
+        small = art[np.ix_(pick_y, pick_x)]
+        mask = solid[np.ix_(pick_y, pick_x)]
+        entries = []
+
+        def add(tiles, palette, x, y):
+            entries.append((x & 255, y - 1, 128 + len(bank) * 2, 1 if palette == 0 else 3))
+            bank.append(tiles)
+
+        for r in range(rows):
+            for c in range(4):
+                m = mask[r*16:r*16+16, c*8:c*8+8]
+                if m.sum() > 2:
+                    tiles, k = sprite(small[r*16:r*16+16, c*8:c*8+8], m)
+                    add(tiles, k, BAG_X + dx + c * 8, BAG_TOP + r * 16)
+        if chain is None:                       # a length of chain, to hang it from the roof
+            cx = np.minimum((middle + (np.arange(8) - 4 + .5) * BAG_K).astype(int), art.shape[1] - 1)
+            cy = (top + (np.arange(16) + .5) * BAG_K).astype(int)
+            chain = sprite(art[np.ix_(cy, cx)], solid[np.ix_(cy, cx)])
+        for up in (1, 2, 3):
+            add(chain[0], chain[1], BAG_X - 4, BAG_TOP - 16 * up)
+        lists.append(entries)
+
+    assert all(len(b) <= 64 for b in banks), "a 2 KB sprite bank is full"
+    out = bytearray()
+    at = 2 * len(lists)
+    heads = bytearray()
+    for entries in lists:                       # five offsets, then: count, (x, y, tile, attr)*
+        heads += bytes(((at + len(out)) & 255, (at + len(out)) >> 8))
+        out.append(len(entries))
+        for e in entries:
+            out += bytes(e)
+    Path("build/bag_oam.bin").write_bytes(bytes(heads + out))
+    Path("build/bag_chr.bin").write_bytes(b"".join(b"".join(b).ljust(2048, b"\0") for b in banks))
+    sheet = Path("build/sprites.bin")
+    if sheet.exists():
+        used = sheet.read_bytes()[BAG_FIRST * 4096:(BAG_FIRST + 2) * 4096]
+        assert not any(used), "the fighters' sprites have grown into the sandbag's banks"

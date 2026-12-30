@@ -4,12 +4,17 @@
 
 BONUS_STAGE = 11     ; bonus is 1; 2 is the tile breaking stage, after it
 TILES_X = 84         ; where the breaker stands
+BAG_X = 152          ; the sandbag (tools/bonus.py draws it there, from sprite bank
+BAG_BANK = 208       ; 208 on)
+BAG_GOOD = 20        ; what a hit takes off it as it swings in, of 100,
+BAG_POOR = 3         ; and at any other time
 TILES_POWER = 4      ; what a press adds to the power, which drains by 1 in 8 frames
 CAR_X = 128          ; its middle, on the screen (the camera stays put)
 CAR_LEFT = 50        ; how near a fighter on the ground can come, from each side
 CAR_RIGHT = 206
 
 .segment "RODATA"
+bag_box: .byte <-16, 24, 32, 72,  0,0,0,0,  0,0,0
 car_box:             ; a frame record: hurt box only
   .byte <-72, 0, 144, 104,  0,0,0,0,  0,0,0
 
@@ -27,6 +32,12 @@ car_box:             ; a frame record: hurt box only
 
 .proc bonus_step     ; every frame of the fight, after the hits
   jsr map_logo
+  lda bonus
+  cmp #3
+  bne car
+  jsr bag_frame
+  jmp map_play
+car:
   jsr bonus_frame
   jsr map_play
   rts
@@ -63,6 +74,16 @@ done:
 .endproc
 
 .segment "CODE"
+.proc bag_oam        ; from build_oam
+  lda bonus
+  cmp #3
+  bne done
+  jsr map_logo
+  jsr bag_draw
+  jmp map_play
+done:
+  rts
+.endproc
 .proc tiles_tick     ; the whole frame of the tile breaking stage
   lda tile_phase
   bne :+
@@ -212,6 +233,173 @@ tiles_ex: .incbin "build/tiles_states.bin"
 .endproc
 
 .segment "LOGO"
+; The sandbag is fighter 2, like the car, but it swings and is drawn with sprites. Swinging in,
+; a hit counts; the bar is what is left of it.
+.proc bag_setup      ; the screen is off
+  lda #<bag_box
+  sta f_infl+1
+  lda #>bag_box
+  sta f_infh+1
+  lda #TILES_X
+  sta xh
+  lda #BAG_X
+  sta xh+1
+  lda #HEALTH
+  sta car_hp
+  lda #0
+  sta car_state      ; the frame it shows
+  sta bag_t
+  sta bag_bulge
+  sta frame+1
+  sta intro_len
+  sta intro_t
+  sta secs+1
+  lda #2             ; twenty seconds
+  sta secs
+  lda #MSG_TIME_HITS
+  sta hud_msg
+  lda #1
+  sta hud_dirty
+  lda #$3F           ; sprite palettes 1 and 3, the opponent's: leather, chain and sand
+  sta $2006
+  lda #$15
+  sta $2006
+  lda #$0F
+  sta $2007
+  lda #$06
+  sta $2007
+  lda #$17
+  sta $2007
+  lda #$3F
+  sta $2006
+  lda #$1D
+  sta $2006
+  lda #$0F
+  sta $2007
+  lda #$10
+  sta $2007
+  lda #$37
+  sta $2007
+  rts
+.endproc
+
+.proc bag_frame      ; every frame, after the hits
+  lda bag_t          ; 128 frames a swing: straight, away, straight, in
+  clc
+  adc #1
+  and #127
+  sta bag_t
+  lda car_hp
+  cmp health+1
+  beq swing
+  lda #BAG_POOR
+  ldx #6
+  ldy car_state
+  cpy #1             ; it was coming in
+  bne :+
+  lda #BAG_GOOD
+  ldx #20
+  ldy #32            ; knocked away
+  sty bag_t
+: stx bag_bulge
+  sta tmp
+  lda car_hp
+  sec
+  sbc tmp
+  beq gone
+  bcs :+
+gone:
+  lda #0
+  sta bag_bulge
+: sta car_hp
+  sta health+1
+swing:
+  lda #BAG_X         ; it does not move, block or get dizzy
+  sta xh+1
+  lda #0
+  sta yh+1
+  sta yl+1
+  sta vyh+1
+  sta vyl+1
+  sta frame+1
+  sta down+1
+  sta stun+1
+  sta move+1
+  sta hold+1
+  sta fly+1
+  sta jvx+1
+  sta guard+1
+  sta heat+1
+  sta dizzy+1
+  ldx #4             ; torn
+  lda car_hp
+  beq show
+  ldx #3             ; bulging from a hit
+  lda bag_bulge
+  beq :+
+  dec bag_bulge
+  jmp show
+: lda bag_t
+  lsr a
+  lsr a
+  lsr a
+  lsr a
+  lsr a
+  tay
+  ldx bag_frames,y
+show:
+  stx car_state
+  rts
+bag_frames: .byte 0, 2, 0, 1
+.endproc
+
+.proc bag_draw       ; after the fighters in OAM
+  lda car_state
+  lsr a              ; two frames to a 2 KB bank, in the opponent's slot
+  clc
+  adc #BAG_BANK
+  sta banks+1
+  lda car_state
+  asl a
+  tax
+  lda bag_data,x
+  clc
+  adc #<bag_data
+  sta ptr
+  lda bag_data+1,x
+  adc #>bag_data
+  sta ptr+1
+  ldy #0
+  lda (ptr),y
+  sta tmp
+  iny
+  ldx oam_i
+loop:
+  lda (ptr),y
+  sta OAM+3,x
+  iny
+  lda (ptr),y
+  sta OAM,x
+  iny
+  lda (ptr),y
+  sta OAM+1,x
+  iny
+  lda (ptr),y
+  sta OAM+2,x
+  iny
+  inx
+  inx
+  inx
+  inx
+  beq full
+  dec tmp
+  bne loop
+full:
+  stx oam_i
+  rts
+bag_data: .incbin "build/bag_oam.bin"
+.endproc
+
 ; its height every 8 pixels from CAR_LEFT: bumper, bonnet, windscreen, roof, tail
 car_roof: .byte 18,22,31,35,38,40,44,52,56,56,56,55,53,50,43,36,28,20,18,18
 
@@ -289,9 +477,12 @@ side:                ; against its side: go no further
   lda bonus
   bne :+
   jmp arena_show
-: cmp #1
-  beq :+
+: cmp #2
+  bne :+
   jmp tiles_setup
+: cmp #3
+  bne :+
+  jmp bag_setup
 : lda #<car_box
   sta f_infl+1
   lda #>car_box

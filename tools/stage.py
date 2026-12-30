@@ -566,6 +566,8 @@ lines, p, bar, split, up, down = bonus.build(len(STAGES), SEEN, planes)      # t
 data += lines; pals.append(p); bars.append(bar); splits.append(split); above.append(up); below.append(down)
 lines, p, bar, split, up, down = bonus.build_tiles(len(STAGES) + 1, SEEN, planes)
 data += lines; pals.append(p); bars.append(bar); splits.append(split); above.append(up); below.append(down)
+lines, p, bar, split, up, down = bonus.build_ring(len(STAGES) + 2, SEEN, planes)
+data += lines; pals.append(p); bars.append(bar); splits.append(split); above.append(up); below.append(down)
 
 Path("build/stage_colours.json").write_text(json.dumps({"colours": FCEUX, "stages": shared,
                                                        "hud_tiles": [list(t) for t in hud_tiles]}))
