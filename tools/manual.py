@@ -12,7 +12,7 @@ import re
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 from reportlab.lib.colors import Color, HexColor, black, white
 from reportlab.lib.pagesizes import A5, landscape
 from reportlab.lib.styles import ParagraphStyle
@@ -122,7 +122,10 @@ def portraits():
 
 # the author's paintings in art/paint/: a page of their own before the fighter's
 # file, and how much of the sideways trim comes off the left (0.5 is even)
-FULL = {"gaucho": ("rodrigo.png", 1), "capoeira": ("xango.png", .7), "indigena": ("potira.png", .5), "cosplayer": ("hina.png", .8)}
+FULL = {"gaucho": ("rodrigo.png", 1), "capoeira": ("xango.png", .7), "indigena": ("potira.png", .5), "cosplayer": ("hina.png", .8),
+        "trucker": ("buddy.webp", .5), "spy": ("hwang.webp", .5), "fighter": ("mane.webp", .5),
+        "president": ("sleepy_donnie.webp", .5), "billionaire": ("mosca.webp", .5),
+        "puton": ("puton.webp", .5)}
 # or in place of the game portrait: file and the part of it shown
 CLOSE = {"cosplayer2": ("hina.png", (60, 0, 780, 480))}
 
@@ -156,9 +159,15 @@ def picture(im, x, y, w=None, h=None, frame=None, smooth=False):
 
 
 def full_page(name, left=.5):
-    """A painting over the whole page: full height or width, the excess trimmed."""
+    """A painting over the whole page: full height or width, the excess trimmed. One of a very
+    different shape is shown whole, over a soft dark copy of itself."""
     art = Image.open(ROOT / "art/paint" / name).convert("RGB")
     k = max(W / art.width, H / art.height)
+    if abs(art.width / art.height / (W / H) - 1) > .12:
+        back = art.resize((int(art.width * k / 4), int(art.height * k / 4)))
+        back = back.filter(ImageFilter.GaussianBlur(5)).point(lambda v: v * 45 // 100)
+        picture(back, (W - art.width * k) / 2, (H - art.height * k) / 2, art.width * k, smooth=True)
+        k, left = min(W / art.width, H / art.height), .5
     picture(art, (W - art.width * k) * left, (H - art.height * k) / 2, art.width * k, smooth=True)
 
 
@@ -305,8 +314,8 @@ text("LutaCampeira-NES is free software. It is not made, licensed or endorsed by
      22, H - 204, 250, 7.5)
 heading("CONTENTS", 312, H - 66, 14, width=250)
 contents = [("The story", 3), ("Controls", 4), ("How to fight", 5), ("Game modes", 6),
-            ("Options, continues and scores", 7), ("The challengers", 8), ("The final three", 20),
-            ("Bonus stages", 23), ("Credits", 24)]
+            ("Options, continues and scores", 7), ("The challengers", 8), ("The final three", 23),
+            ("Bonus stages", 29), ("Credits", 30)]
 y = H - 88
 for label, at in contents:
     c.setFont("Body", 9.5)
@@ -472,7 +481,13 @@ logo = Image.open(ROOT / "art/upperland_logo.png")
 picture(logo, W - 150, 26, 128, smooth=True)
 c.showPage()
 
-# ---------------------------------------------------------------- back cover
+# ---------------------------------------------------------------- notes and back cover
+new_page("NOTES", "Your own tricks and records")
+c.setStrokeColor(HexColor("#d9caa0"))
+c.setLineWidth(.8)
+for row in range(14):
+    c.line(22, H - 72 - row * 22, W - 22, H - 72 - row * 22)
+c.showPage()
 page[0] += 1
 c.setFillColor(NIGHT)
 c.rect(0, 0, W, H, stroke=0, fill=1)
