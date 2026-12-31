@@ -3643,8 +3643,8 @@ done:
   rti
 .endproc
 
-SPLIT_WAIT = 10
-SPLIT_REST = 30
+SPLIT_WAIT = 5       ; the colour writes must fall in that gap: Mesen and the console show them
+SPLIT_REST = 35
 SPLIT_LINE = 29
 ; scanline 26, inside the black band: scroll the stage
 .proc irq
